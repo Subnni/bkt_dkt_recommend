@@ -4,43 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BKT-DKT 추천 성능 비교</title>
-<style>
-:root{--bg:#f7f7f5;--card:#fff;--tx:#1f2328;--mu:#6b7280;--bd:#e3e3df;--ac:#4f46e5;--g:#10b981;--r:#ef4444;--o:#f59e0b;--soft:#eef2ff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111317;--card:#1a1d23;--tx:#e8e9ec;--mu:#9aa0ab;--bd:#2c3038;--ac:#8b85ff;--soft:#23263a}}
-*{box-sizing:border-box}html,body{margin:0}
-body{background:var(--bg);color:var(--tx);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;font-size:15px;line-height:1.6}
-header{padding:20px 24px 4px;max-width:1400px;margin:0 auto}h1{font-size:24px;margin:0 0 4px}header p{margin:0;color:var(--mu);font-size:14px}
-.wrap{display:flex;flex-direction:column;gap:16px;padding:12px 24px 28px;max-width:1400px;margin:0 auto}
-.main{flex:1;min-width:0}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px}
-.concl{font-size:17px;font-weight:600}.concl em{font-style:normal;color:var(--ac)}
-.sub{color:var(--mu);font-size:13px;margin:2px 0 10px}
-#panels{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.pn{border:2px solid var(--bd);border-radius:10px;padding:8px 8px 4px}
-.pn.top{border-color:var(--ac);background:var(--soft)}
-.pn h4{margin:0;font-size:15px}.pn .r{font-size:26px;font-weight:700;line-height:1.3}.pn .mu{font-size:12px}
-.badge{display:inline-block;background:var(--ac);color:#fff;font-size:11px;border-radius:8px;padding:0 8px;margin-left:6px;vertical-align:2px}
-canvas{width:100%;height:340px;display:block;cursor:pointer}
-.mu{color:var(--mu)}.hint{font-size:13px;color:var(--mu);margin-top:8px}
-details{font-size:13px;color:var(--mu);margin-top:10px}summary{cursor:pointer;color:var(--tx)}details p{margin:6px 0}
-#tip{position:fixed;pointer-events:none;background:#1f2328;color:#fff;font-size:12px;padding:6px 10px;border-radius:8px;display:none;z-index:9;line-height:1.5}
-.pop{width:100%;display:none}.pop.on{display:block}
-.pop .card{position:relative;box-shadow:0 8px 24px rgba(0,0,0,.12)}.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;margin:8px 0 4px}.who{font-size:28px;font-weight:700;text-align:center;padding:10px;border-radius:12px;background:var(--soft)}.vsb{font-size:34px;color:var(--mu)}.cmpgrid{display:grid;grid-template-columns:1fr 1fr}.scol{padding:0 18px}.scol:first-child{border-right:1px solid var(--bd)}.big{font-size:32px;font-weight:700;line-height:1.2}.srow{display:grid;grid-template-columns:52px 1fr 42px;gap:8px;align-items:center;font-size:13px;margin:6px 0}.pcv{text-align:right;color:var(--mu);font-size:12px}
-.pop .card::before{content:"";position:absolute;left:60px;top:-8px;width:14px;height:14px;background:var(--card);border-left:1px solid var(--bd);border-top:1px solid var(--bd);transform:rotate(45deg)}
-.x{position:absolute;right:10px;top:8px;border:0;background:none;color:var(--mu);font-size:20px;cursor:pointer}
-h3{font-size:15px;margin:0 0 6px}.pop h2{font-size:17px;margin:0 0 4px}
-.sum{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:13.5px;margin:8px 0}
-.sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)}
-.lg{font-size:12px;color:var(--mu);margin-bottom:6px}.lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 3px 0 8px}
-.cr{display:grid;grid-template-columns:48px 1fr 1fr;gap:5px 8px;align-items:center;font-size:12.5px}
-.cb{height:9px;background:var(--bd);border-radius:5px;overflow:hidden}.cb i{display:block;height:100%}
-.rec{width:100%;border-collapse:collapse;font-size:13px}.rec td,.rec th{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}.rec th{color:var(--mu);font-weight:500;font-size:12px}
-.note{font-size:12.5px;color:var(--mu);margin-top:6px}
-@media (max-width:1100px){#panels{grid-template-columns:1fr}.pbody{grid-template-columns:1fr}}
-</style>
+	<link rel="stylesheet" href="index-style.css"> 	<!-- 홈페이지 스타일 -->
 </head>
 <body>
-<header><h1>BKT/BKT-DKT 파이프라인 간 추천 성능 비교 그래프</h1>
+<button onclick="showTab('viz')">시각화 결과</button>
+<button onclick="showTab('try')">직접 체험</button>
+
+<div id="viz">...시각화 화면...
+    <header><h1>BKT/BKT-DKT 파이프라인 간 추천 성능 비교 그래프</h1>
 <p>학생 100명에게 문제를 추천하는 2가지 방법을 같은 기준의 그래프로 비교한 화면</p>
 <p> 점 하나는 학생 두 명을 의미. 점을 누르면 두 학생의 상세 분석을 확인할 수 있습니다.</p></header>
 <div class="wrap">
@@ -56,7 +27,14 @@ h3{font-size:15px;margin:0 0 6px}.pop h2{font-size:17px;margin:0 0 4px}
 <aside class="pop" id="pop"><div class="card" id="pc"></div></aside>
 </div>
 <div id="tip"></div>
+</div>
+<div id="try" style="display:none">...체험 화면...</div>
+
 <script>
+function showTab(name){
+  document.getElementById('viz').style.display = name==='viz' ? 'block' : 'none';
+  document.getElementById('try').style.display = name==='try' ? 'block' : 'none';
+}
 const C=["방정식","함수","도형","확률","수열","통계"];
 const MT=[{n:"무작위 추천",s:"아무 문제나 뽑기",c:"#9ca3af"},{n:"BKT 단독 추천",s:"실력 분석만 사용",c:"#f59e0b"},{n:"BKT-DKT 추천",s:"우리가 만든 방법",c:"#4f46e5"}];
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
