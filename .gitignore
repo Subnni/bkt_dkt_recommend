@@ -1,0 +1,9 @@
+#실제 학생 데이터
+data/real/
+
+#비밀번호, API 키
+.env
+
+#python temp 
+__pycache__/
+.venv/
