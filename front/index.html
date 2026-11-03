@@ -3,41 +3,317 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BKT-DKT 추천 성능 비교</title>
-	<link rel="stylesheet" href="index-style.css"> 	<!-- 홈페이지 스타일 -->
+<title>BKT-DKT 추천 성능 비교 & ZPD 추천 체험</title>
+<!-- 홈페이지 기본 스타일 유지 -->
+<link rel="stylesheet" href="index-style.css"> 
+<!-- 체험 화면용 Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .tab-btn { padding: 8px 16px; margin-right: 4px; font-weight: bold; border-radius: 6px; cursor: pointer; }
+  .tab-btn.active { background-color: #4f46e5; color: white; }
+  .tab-btn.inactive { background-color: #e5e7eb; color: #374151; }
+  
+  /* 카드 선택 효과 */
+  .student-card { transition: all 0.2s ease-in-out; }
+  .student-card:hover { transform: translateY(-4px); }
+</style>
 </head>
-<body>
-<button onclick="showTab('viz')">시각화 결과</button>
-<button onclick="showTab('try')">직접 체험</button>
+<body class="bg-slate-50 text-slate-800">
 
-<div id="viz">...시각화 화면...
-    <header><h1>BKT/BKT-DKT 파이프라인 간 추천 성능 비교 그래프</h1>
-<p>학생 100명에게 문제를 추천하는 2가지 방법을 같은 기준의 그래프로 비교한 화면</p>
-<p> 점 하나는 학생 두 명을 의미. 점을 누르면 두 학생의 상세 분석을 확인할 수 있습니다.</p></header>
-<div class="wrap">
-<div class="main">
- <div class="card">
-  <div class="concl" id="concl"></div>
-  
-  <div id="panels"></div>
-  
-  
- </div>
+<!-- 상단 탭 전환 버튼 -->
+<div class="p-4 bg-white border-b border-slate-200 flex space-x-2">
+  <button id="btn-viz" onclick="showTab('viz')" class="tab-btn active">시각화 결과</button>
+  <button id="btn-try" onclick="showTab('try')" class="tab-btn inactive">💡 직접 체험 (ZPD BKT-DKT)</button>
 </div>
-<aside class="pop" id="pop"><div class="card" id="pc"></div></aside>
+
+<!-- ================= 1. 시각화 화면 ================= -->
+<div id="viz">
+  <header class="p-6 bg-white border-b border-slate-200">
+    <h1 class="text-2xl font-bold text-slate-900">BKT/BKT-DKT 파이프라인 간 추천 성능 비교 그래프</h1>
+    <p class="text-sm text-slate-600 mt-1">학생 100명에게 문제를 추천하는 2가지 방법을 같은 기준의 그래프로 비교한 화면</p>
+    <p class="text-xs text-slate-500">점 하나는 학생 두 명을 의미. 점을 누르면 두 학생의 상세 분석을 확인할 수 있습니다.</p>
+  </header>
+  <div class="wrap">
+    <div class="main">
+      <div class="card">
+        <div class="concl" id="concl"></div>
+        <div id="panels"></div>
+      </div>
+    </div>
+    <aside class="pop" id="pop"><div class="card" id="pc"></div></aside>
+  </div>
+  <div id="tip"></div>
 </div>
-<div id="tip"></div></div>
-<div id="try" style="display:none">...체험 화면...
-        <header><h1>BKT와 DKT란 무엇일까</h1>
-<p>description</p>
-<p> .</p></header>
+
+<!-- ================= 2. 단계별 직접 체험 화면 ================= -->
+<div id="try" style="display:none" class="max-w-4xl mx-auto p-6 space-y-6">
+  <header class="bg-gradient-to-r from-indigo-900 to-slate-900 text-white p-6 rounded-2xl shadow-xl text-center">
+    <span class="text-4xl inline-block mb-2">🐱</span>
+    <h1 class="text-2xl font-bold">공냥이 (GongNyangi) AI 맞춤 문항 추천 체험</h1>
+    <p class="text-indigo-200 text-sm mt-1">BKT 지식 상태 진단 및 DKT ZPD(0.7) 기반 문항 추천 시스템</p>
+  </header>
+
+  <!-- STEP 1: 학습자 선택 -->
+  <section id="step1" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+    <div class="text-center space-y-1">
+      <span class="text-xs font-bold px-2.5 py-1 bg-indigo-100 text-indigo-700 rounded-full">STEP 1</span>
+      <h2 class="text-xl font-bold text-slate-900">공냥이 프로그램을 체험할 학습자를 선택하세요</h2>
+      <p class="text-xs text-slate-500">각 학습자의 숙련도 및 최근 풀이 이력에 따라 차별화된 맞춤 문제 추천 결과를 확인할 수 있습니다.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+      <!-- 학생 A -->
+      <button onclick="selectStudent('A')" class="student-card text-left p-5 bg-slate-50 hover:bg-indigo-50/50 border-2 border-slate-200 hover:border-indigo-500 rounded-xl space-y-3 focus:outline-none">
+        <div class="flex justify-between items-center">
+          <span class="font-bold text-indigo-900 text-lg">학생 A</span>
+          <span class="text-xs font-semibold px-2 py-0.5 bg-slate-200 text-slate-700 rounded">중하위권</span>
+        </div>
+        <p class="text-sm font-medium text-slate-600">📉 <strong>이차함수</strong> 개념 보완 필요</p>
+        <div class="text-[11px] text-slate-400">최근 풀이: #1(O), #4(X), #12(X)</div>
+      </button>
+
+      <!-- 학생 B -->
+      <button onclick="selectStudent('B')" class="student-card text-left p-5 bg-slate-50 hover:bg-indigo-50/50 border-2 border-slate-200 hover:border-indigo-500 rounded-xl space-y-3 focus:outline-none">
+        <div class="flex justify-between items-center">
+          <span class="font-bold text-indigo-900 text-lg">학생 B</span>
+          <span class="text-xs font-semibold px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded">상위권</span>
+        </div>
+        <p class="text-sm font-medium text-slate-600">📊 <strong>확률과 통계</strong> 약점 집중</p>
+        <div class="text-[11px] text-slate-400">최근 풀이: #2(X), #7(X), #18(O)</div>
+      </button>
+
+      <!-- 학생 C -->
+      <button onclick="selectStudent('C')" class="student-card text-left p-5 bg-slate-50 hover:bg-indigo-50/50 border-2 border-slate-200 hover:border-indigo-500 rounded-xl space-y-3 focus:outline-none">
+        <div class="flex justify-between items-center">
+          <span class="font-bold text-indigo-900 text-lg">학생 C</span>
+          <span class="text-xs font-semibold px-2 py-0.5 bg-rose-100 text-rose-800 rounded">기초 미달</span>
+        </div>
+        <p class="text-sm font-medium text-slate-600">✏️ <strong>방정식 기초</strong> 보강 필요</p>
+        <div class="text-[11px] text-slate-400">최근 풀이: #3(X), #5(X), #9(X)</div>
+      </button>
+    </div>
+  </section>
+
+  <!-- STEP 2: 로딩 화면 (선택 시 오버레이로 전환) -->
+  <section id="step2" style="display:none" class="bg-white p-12 rounded-2xl border border-slate-200 shadow-sm text-center space-y-4">
+    <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-indigo-600 border-t-transparent"></div>
+    <div class="space-y-1">
+      <h3 class="text-lg font-bold text-slate-800" id="loadingText">선택한 학습자의 이력을 바탕으로 분석 중입니다...</h3>
+      <p class="text-xs text-slate-500">BKT 지식 파라미터 추정 ➔ DKT 정답 확률 계산 ➔ ZPD 0.7 매칭 진행 중</p>
+    </div>
+  </section>
+
+  <!-- STEP 3: 결과 화면 -->
+  <div id="step3" style="display:none" class="space-y-6">
+    <!-- 학습자 상태 리셋 버튼 포함 상단 헤더 -->
+    <div class="flex justify-between items-center bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+      <div class="flex items-center space-x-2">
+        <span class="text-xs font-bold px-2.5 py-1 bg-emerald-100 text-emerald-700 rounded-full">STEP 3</span>
+        <h3 class="font-bold text-slate-800 text-base" id="selectedStudentTitle">학생 A 선택 완료</h3>
+      </div>
+      <button onclick="resetStep()" class="text-xs px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold rounded-lg transition">
+        ↺ 다른 학습자 선택하기
+      </button>
+    </div>
+
+    <!-- 1) BKT 지식 숙달도 & DKT 예측 탐색 -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- BKT 진단 -->
+      <section class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-3">
+        <h4 class="font-bold text-slate-900 text-sm flex items-center">
+          <span class="w-2 h-2 rounded-full bg-indigo-600 mr-2"></span>
+          ① BKT 기반 개념별 숙달도 추정
+        </h4>
+        <div id="bktBars" class="space-y-2.5"></div>
+        <div id="weakBadge" class="p-2.5 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-bold"></div>
+      </section>
+
+      <!-- DKT ZPD 탐색 -->
+      <section class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-3">
+        <h4 class="font-bold text-slate-900 text-sm flex items-center">
+          <span class="w-2 h-2 rounded-full bg-indigo-600 mr-2"></span>
+          ② DKT 기반 후보 문항 정답 확률 예측 & ZPD (0.7) 탐색
+        </h4>
+        <div id="dktCandidates" class="space-y-2"></div>
+      </section>
+    </div>
+
+    <!-- 2) 최종 추천 문항 및 대조 비교 -->
+    <section class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+      <h4 class="font-bold text-slate-900 text-base flex items-center">
+        🎯 최종 맞춤 문항 추천 및 추천 로직 대조
+      </h4>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- 제안 방식 -->
+        <div class="p-5 bg-indigo-50 border-2 border-indigo-500 rounded-xl space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-indigo-900">🐱 공냥이 추천 (BKT-DKT)</span>
+            <span class="px-2 py-0.5 bg-indigo-600 text-white text-[11px] font-bold rounded">ZPD 0.7 Match</span>
+          </div>
+          <div id="proposedRecResult" class="text-sm space-y-1"></div>
+        </div>
+
+        <!-- 대조군 (무작위) -->
+        <div class="p-5 bg-slate-50 border border-slate-300 rounded-xl space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-slate-700">⚪ 기존 무작위 방식 (Baseline)</span>
+            <span class="px-2 py-0.5 bg-slate-400 text-white text-[11px] font-bold rounded">Random</span>
+          </div>
+          <div id="baselineRecResult" class="text-sm space-y-1"></div>
+        </div>
+      </div>
+    </section>
+  </div>
 </div>
 
 <script>
+// ================= 탭 전환 스크립트 =================
 function showTab(name){
-  document.getElementById('viz').style.display = name==='viz' ? 'block' : 'none';
-  document.getElementById('try').style.display = name==='try' ? 'block' : 'none';
+  const vizEl = document.getElementById('viz');
+  const tryEl = document.getElementById('try');
+  const btnViz = document.getElementById('btn-viz');
+  const btnTry = document.getElementById('btn-try');
+
+  if (name === 'viz') {
+    vizEl.style.display = 'block';
+    tryEl.style.display = 'none';
+    btnViz.className = 'tab-btn active';
+    btnTry.className = 'tab-btn inactive';
+  } else {
+    vizEl.style.display = 'none';
+    tryEl.style.display = 'block';
+    btnViz.className = 'tab-btn inactive';
+    btnTry.className = 'tab-btn active';
+  }
 }
+
+// ================= 체험 파트 단계별(Step-by-step) 데이터 및 인터랙션 =================
+const studentData = {
+  A: {
+    title: '학생 A (중하위권 / 이차함수 약점)',
+    bkt: [
+      { name: '방정식', p: 0.78 },
+      { name: '이차함수 그래프', p: 0.42, weak: true },
+      { name: '삼각비의 활용', p: 0.55 },
+      { name: '확률과 통계', p: 0.68 }
+    ],
+    candidates: [
+      { id: '문항 #21', name: '이차함수 최고난도 응용', p: 0.45, diff: 0.25 },
+      { id: '문항 #25', name: '이차함수 표준형 변환', p: 0.68, diff: 0.02, target: true },
+      { id: '문항 #30', name: '이차함수 계수 비교 기초', p: 0.89, diff: 0.19 }
+    ],
+    proposed: { id: '문항 #25', name: '이차함수 표준형 변환', p: '0.68', reason: 'DKT 예측 정답률이 ZPD 목표값(0.7)에 가장 부합하여 적정 도전 과제로 선정' },
+    baseline: { id: '문항 #21', name: '이차함수 최고난도 응용', p: '0.45', reason: '난이도 고려 없이 무작위 추출되어 지나치게 높은 난이도로 좌절감 유발 우려' }
+  },
+  B: {
+    title: '학생 B (상위권 / 확률·통계 약점)',
+    bkt: [
+      { name: '방정식', p: 0.92 },
+      { name: '이차함수 그래프', p: 0.85 },
+      { name: '삼각비의 활용', p: 0.79 },
+      { name: '확률과 통계', p: 0.38, weak: true }
+    ],
+    candidates: [
+      { id: '문항 #41', name: '조건부 확률과 곱셈 정리', p: 0.71, diff: 0.01, target: true },
+      { id: '문항 #45', name: '여사건의 확률 심화', p: 0.51, diff: 0.19 },
+      { id: '문항 #50', name: '독립시행 확률 극상 응용', p: 0.32, diff: 0.38 }
+    ],
+    proposed: { id: '문항 #41', name: '조건부 확률과 곱셈 정리', p: '0.71', reason: 'DKT 예측 정답률이 ZPD 목표값(0.7)에 가장 부합하여 적정 도전 과제로 선정' },
+    baseline: { id: '문항 #50', name: '독립시행 확률 극상 응용', p: '0.32', reason: '난이도 고려 없이 무작위 추출되어 지나치게 높은 난이도로 좌절감 유발 우려' }
+  },
+  C: {
+    title: '학생 C (기초 미달 / 방정식 기초 필요)',
+    bkt: [
+      { name: '방정식', p: 0.25, weak: true },
+      { name: '이차함수 그래프', p: 0.45 },
+      { name: '삼각비의 활용', p: 0.40 },
+      { name: '확률과 통계', p: 0.52 }
+    ],
+    candidates: [
+      { id: '문항 #04', name: '일차방정식 이항 응용', p: 0.69, diff: 0.01, target: true },
+      { id: '문항 #08', name: '연립방정식 문장제 활용', p: 0.41, diff: 0.29 },
+      { id: '문항 #10', name: '방정식 계수 계산 복합', p: 0.35, diff: 0.35 }
+    ],
+    proposed: { id: '문항 #04', name: '일차방정식 이항 응용', p: '0.69', reason: 'DKT 예측 정답률이 ZPD 목표값(0.7)에 가장 부합하여 적정 도전 과제로 선정' },
+    baseline: { id: '문항 #10', name: '방정식 계수 계산 복합', p: '0.35', reason: '난이도 고려 없이 무작위 추출되어 지나치게 높은 난이도로 좌절감 유발 우려' }
+  }
+};
+
+function selectStudent(type) {
+  const step1 = document.getElementById('step1');
+  const step2 = document.getElementById('step2');
+  const step3 = document.getElementById('step3');
+
+  // STEP 1 숨기고 STEP 2 (로딩) 노출
+  step1.style.display = 'none';
+  step2.style.display = 'block';
+  step3.style.display = 'none';
+
+  document.getElementById('loadingText').innerText = `선택한 [학생 ${type}]의 풀이 이력 분석 및 공냥이 알고리즘 적용 중...`;
+
+  // 1초 후 STEP 3 (결과) 노출 시뮬레이션
+  setTimeout(() => {
+    renderResult(type);
+    step2.style.display = 'none';
+    step3.style.display = 'block';
+  }, 1000);
+}
+
+function renderResult(type) {
+  const data = studentData[type];
+  document.getElementById('selectedStudentTitle').innerText = data.title;
+
+  // 1. BKT 데이터 렌더링
+  const weak = data.bkt.find(b => b.weak);
+  document.getElementById('bktBars').innerHTML = data.bkt.map(b => `
+    <div>
+      <div class="flex justify-between text-xs font-semibold mb-1">
+        <span class="${b.weak ? 'text-red-600 font-bold' : 'text-slate-700'}">${b.name} ${b.weak ? '🚨(최저)' : ''}</span>
+        <span class="text-slate-500">${(b.p * 100).toFixed(0)}%</span>
+      </div>
+      <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+        <div class="h-2 rounded-full ${b.weak ? 'bg-red-500' : 'bg-indigo-600'}" style="width: ${b.p * 100}%"></div>
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('weakBadge').innerText = `📍 BKT 진단 취약 개념: [${weak.name}] (숙달 확률 P(L) = ${weak.p})`;
+
+  // 2. DKT 데이터 렌더링
+  document.getElementById('dktCandidates').innerHTML = data.candidates.map(c => `
+    <div class="p-2.5 rounded-lg border ${c.target ? 'bg-indigo-50 border-indigo-400 ring-1 ring-indigo-400' : 'bg-slate-50 border-slate-200'} flex justify-between items-center text-xs">
+      <div>
+        <span class="font-bold text-slate-800">${c.id}</span> - <span class="text-slate-600">${c.name}</span>
+        ${c.target ? '<span class="ml-1.5 px-1.5 py-0.5 bg-indigo-600 text-white font-bold rounded text-[9px]">ZPD 0.7 Match</span>' : ''}
+      </div>
+      <div class="text-right font-mono">
+        <span class="font-bold text-slate-700">ŷ = ${c.p}</span>
+      </div>
+    </div>
+  `).join('');
+
+  // 3. 추천 비교 렌더링
+  document.getElementById('proposedRecResult').innerHTML = `
+    <p class="text-slate-800"><strong>추천 문항:</strong> ${data.proposed.id} (${data.proposed.name})</p>
+    <p class="text-indigo-900 font-semibold">예측 정답 확률: ${data.proposed.p}</p>
+    <p class="text-xs text-indigo-800 bg-indigo-100/70 p-2 rounded mt-1">${data.proposed.reason}</p>
+  `;
+
+  document.getElementById('baselineRecResult').innerHTML = `
+    <p class="text-slate-800"><strong>추천 문항:</strong> ${data.baseline.id} (${data.baseline.name})</p>
+    <p class="text-slate-600 font-semibold">예측 정답 확률: ${data.baseline.p}</p>
+    <p class="text-xs text-slate-600 bg-slate-200/60 p-2 rounded mt-1">${data.baseline.reason}</p>
+  `;
+}
+
+function resetStep() {
+  document.getElementById('step1').style.display = 'block';
+  document.getElementById('step2').style.display = 'none';
+  document.getElementById('step3').style.display = 'none';
+}
+
+// 기존 Script 및 Data Logic (시각화 탭용)
 const C=["방정식","함수","도형","확률","수열","통계"];
 const MT=[{n:"무작위 추천",s:"아무 문제나 뽑기",c:"#9ca3af"},{n:"BKT 단독 추천",s:"실력 분석만 사용",c:"#f59e0b"},{n:"BKT-DKT 추천",s:"우리가 만든 방법",c:"#4f46e5"}];
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -95,13 +371,13 @@ function show(p){const a=S[p.i],b=S[p.j];document.getElementById("pop").classLis
  const rows=[0,1,2].map(k=>{const qa=a.rp[k],qb=b.rp[k];return`<tr><td>${k+1}위</td><td>${qa.q.name}<br><span class="mu">맞힐 확률 ${Math.round(qa.p*100)}%</span></td><td><b>${pc(isim(qa.q,qb.q))}</b></td><td>${qb.q.name}<br><span class="mu">맞힐 확률 ${Math.round(qb.p*100)}%</span></td></tr>`}).join("");
  const cmp=MT.map((m,k)=>`<tr><td><span style="color:${m.c}">●</span> ${m.n}</td><td>${a.rec[k].name}</td><td>${b.rec[k].name}</td><td><b>${pc(p.y[k])}</b></td></tr>`).slice(1).join("");
  document.getElementById("pc").innerHTML=`<button class="x" onclick="document.getElementById('pop').classList.remove('on')">×</button>
- <div class="vs"><div class="who">학생 ${a.id}</div><div class="vsb">|</div><div class="who">학생 ${b.id}</div></div><div class="mu" style="text-align:center">두 학생의 실력이 비슷한 정도 <b>${pc(p.x)}</b></div><div class="sum">${sum}</div>
+ <div class="vs"><div class="who">학생 A</div><div class="vsb">|</div><div class="who">학생 B</div></div><div class="mu" style="text-align:center">두 학생의 실력이 비슷한 정도 <b>${pc(p.x)}</b></div><div class="sum">${sum}</div>
  <div class="sec"><h3>① 학생별 실력</h3><div class="lg">막대가 길수록 잘 이해함<i style="background:var(--g)"></i>잘함<i style="background:var(--o)"></i>보통<i style="background:var(--r)"></i>부족</div>
   <div class="cmpgrid">${[a,b].map(col).join("")}</div>
   </div>
- <div class="sec"><h3>② BKT-DKT 추천 Top 3</h3><table class="rec"><tr><th></th><th>학생 ${a.id}</th><th>문제가<br>비슷한 정도</th><th>학생 ${b.id}</th></tr>${rows}</table>
+ <div class="sec"><h3>② BKT-DKT 추천 Top 3</h3><table class="rec"><tr><th></th><th>학생 A</th><th>문제가<br>비슷한 정도</th><th>학생 B</th></tr>${rows}</table>
   <div class="sum">추천 이유: 부족한 단원에서 이미 맞힌 문제는 빼고, 틀렸던 문제와 닮았으면서 맞힐 확률이 약 70%인 문제를 골랐다.</div></div>
- <div class="sec"><h3>③ 두 방법의 1순위 추천 비교</h3><table class="rec"><tr><th>방법</th><th>학생 ${a.id}</th><th>학생 ${b.id}</th><th>두 문제가<br>비슷한 정도</th></tr>${cmp}</table></div>`;document.getElementById("pop").scrollIntoView({behavior:"smooth",block:"nearest"})}
+ <div class="sec"><h3>③ 두 방법의 1순위 추천 비교</h3><table class="rec"><tr><th>방법</th><th>학생 A</th><th>학생 B</th><th>두 문제가<br>비슷한 정도</th></tr>${cmp}</table></div>`;document.getElementById("pop").scrollIntoView({behavior:"smooth",block:"nearest"})}
 </script>
 </body>
 </html>
