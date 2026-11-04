@@ -31,8 +31,8 @@
 <div id="viz">
   <header class="p-6 bg-white border-b border-slate-200">
     <h1 class="text-2xl font-bold text-slate-900">BKT/BKT-DKT 파이프라인 간 추천 성능 비교 그래프</h1>
-    <p class="text-sm text-slate-600 mt-1">학생 100명에게 문제를 추천하는 2가지 방법을 같은 기준의 그래프로 비교한 화면</p>
-    <p class="text-xs text-slate-500">점 하나는 학생 두 명을 의미. 점을 누르면 두 학생의 상세 분석을 확인할 수 있습니다.</p>
+    <p class="text-sm text-slate-600 mt-1">학생 100명 중 두 명씩 짝을 지어, 두 사람의 <b>실력이 얼마나 비슷한지</b>(가로)와 추천받은 <b>문제 난이도가 얼마나 비슷한지</b>(세로)를<br> 점으로 찍었어요. 점이 오른쪽 위로 길게 모일수록 실력에 맞춰 문제를 추천한다는 뜻이에요.</p>
+    <p class="text-xs text-slate-500">점을 누르면 두 학생의 상세 분석을 확인할 수 있습니다.</p>
   </header>
   <div class="wrap">
     <div class="main">
@@ -338,9 +338,12 @@ for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const a=S[i],b=S[j],x=cl(1-Math.abs(a
 function corr(xs,ys){const mx=xs.reduce((a,b)=>a+b)/xs.length,my=ys.reduce((a,b)=>a+b)/ys.length;let sxy=0,sxx=0,syy=0;xs.forEach((x,k)=>{sxy+=(x-mx)*(ys[k]-my);sxx+=(x-mx)**2;syy+=(ys[k]-my)**2});return{r:sxy/Math.sqrt(sxx*syy),sl:sxy/sxx,ic:my-sxy/sxx*mx}}
 const xs=P.map(p=>p.x),F=[0,1,2].map(m=>corr(xs,P.map(p=>p.y[m])));
 const best=F.reduce((b,f,m)=>f.r>F[b].r?m:b,0);
-document.getElementById("concl").innerHTML=`<em>${MT[best].n}</em>의 상관계수가 ${F[best].r.toFixed(2)}로 가장 높아 학생 실력에 가장 잘 맞춰 문제를 추천함을 알 수 있다.`;
+document.getElementById("concl").innerHTML =
+  `<em>${MT[best].n}</em> 방식은 실력이 비슷한 학생에게는 비슷한 문제를, ` +
+  `실력이 다른 학생에게는 다른 문제를 추천해 줘요. ` +
+  `<br>그만큼 학생 한 명 한 명의 실력에 맞춰 추천할 수 있게 돼요.`;
 const pan=document.getElementById("panels");
-pan.innerHTML=MT.map((m,k)=>`<div class="pn ${k==best?"top":""}"><h4 style="color:${m.c}">● ${m.n}${k==best?'<span class="badge">1위</span>':""}</h4><div class="mu">${m.s}</div><div class="r">r = ${F[k].r.toFixed(2)}</div><canvas data-k="${k}"></canvas></div>`).filter((_,k)=>k>0).join("");
+pan.innerHTML=MT.map((m,k)=>`<div class="pn ${k==best?"top":""}"><h4 style="color:${m.c}">● ${m.n}${k==best?'<span class="badge">1위</span>':""}</h4><div class="mu">${m.s}</div><div class="r">상관계수 = ${F[k].r.toFixed(2)}</div><canvas data-k="${k}"></canvas></div>`).filter((_,k)=>k>0).join("");
 const cvs=[...pan.querySelectorAll("canvas")],tip=document.getElementById("tip");let hover=-1,sel=-1;
 const M={l:38,r:8,t:8,b:32},xmin=Math.min(...xs)-.02,css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim(),pc=v=>Math.round(v*100)+"%";
 const dims=new Map();
@@ -366,17 +369,17 @@ cvs.forEach(cv=>{const k=+cv.dataset.k;
 const colr=v=>v<.4?"var(--r)":v<.6?"var(--o)":"var(--g)";
 function show(p){const a=S[p.i],b=S[p.j];document.getElementById("pop").classList.add("on");
  const wa=wo(a).slice(0,2),wb=wo(b).slice(0,2),cm=wa.filter(k=>wb.includes(k)),nm=ks=>ks.map(k=>C[k]).join("·");
- const sum=cm.length?`두 학생 모두 <b>${nm(cm)}</b> 단원이 부족해서 비슷한 문제가 추천되었다.`:`부족한 단원이 서로 달라서(학생 ${a.id}: ${nm(wa)} / 학생 ${b.id}: ${nm(wb)}) 추천 문제도 달라졌다.`;
+ const sum=cm.length?`두 학생 모두 <b>${nm(cm)}</b> 단원이 부족해서 비슷한 문제가 추천되었습니다.`:`부족한 단원이 서로 달라서(학생 ${a.id}: ${nm(wa)} / 학생 ${b.id}: ${nm(wb)}) 추천 문제도 달라졌습니다.`;
  const col=s=>`<div class="scol"><div class="big">${Math.round(s.skill*100)}점</div><div class="mu">종합 실력 (BKT)</div>${C.map((c,k)=>`<div class="srow"><span>${c}</span><div class="cb"><i style="width:${s.m[k]*100}%;background:${colr(s.m[k])}"></i></div><span class="pcv">${pc(s.m[k])}</span></div>`).join("")}<div class="note">부족한 단원: <b>${wo(s).slice(0,2).map(k=>C[k]).join(", ")}</b><br>풀이 기록: 맞힘 ${s.ok.size} · 틀림 ${s.bad.size}</div></div>`;
  const rows=[0,1,2].map(k=>{const qa=a.rp[k],qb=b.rp[k];return`<tr><td>${k+1}위</td><td>${qa.q.name}<br><span class="mu">맞힐 확률 ${Math.round(qa.p*100)}%</span></td><td><b>${pc(isim(qa.q,qb.q))}</b></td><td>${qb.q.name}<br><span class="mu">맞힐 확률 ${Math.round(qb.p*100)}%</span></td></tr>`}).join("");
  const cmp=MT.map((m,k)=>`<tr><td><span style="color:${m.c}">●</span> ${m.n}</td><td>${a.rec[k].name}</td><td>${b.rec[k].name}</td><td><b>${pc(p.y[k])}</b></td></tr>`).slice(1).join("");
  document.getElementById("pc").innerHTML=`<button class="x" onclick="document.getElementById('pop').classList.remove('on')">×</button>
- <div class="vs"><div class="who">학생 A</div><div class="vsb">|</div><div class="who">학생 B</div></div><div class="mu" style="text-align:center">두 학생의 실력이 비슷한 정도 <b>${pc(p.x)}</b></div><div class="sum">${sum}</div>
- <div class="sec"><h3>① 학생별 실력</h3><div class="lg">막대가 길수록 잘 이해함<i style="background:var(--g)"></i>잘함<i style="background:var(--o)"></i>보통<i style="background:var(--r)"></i>부족</div>
+ <div class="vs"><div class="who">학생 ${S[p.i].id}</div><div class="vsb">|</div><div class="who">학생 ${S[p.j].id}</div></div><div class="mu" style="text-align:center">두 학생의 실력이 비슷한 정도 <b>${pc(p.x)}</b></div><div class="sum">${sum}</div>
+ <div class="sec"><h3>① 학생별 실력</h3><div class="lg">막대가 길수록 잘 이해했음을 의미<i style="background:var(--g)"></i>잘함<i style="background:var(--o)"></i>보통<i style="background:var(--r)"></i>부족</div>
   <div class="cmpgrid">${[a,b].map(col).join("")}</div>
   </div>
  <div class="sec"><h3>② BKT-DKT 추천 Top 3</h3><table class="rec"><tr><th></th><th>학생 A</th><th>문제가<br>비슷한 정도</th><th>학생 B</th></tr>${rows}</table>
-  <div class="sum">추천 이유: 부족한 단원에서 이미 맞힌 문제는 빼고, 틀렸던 문제와 닮았으면서 맞힐 확률이 약 70%인 문제를 골랐다.</div></div>
+ </div>
  <div class="sec"><h3>③ 두 방법의 1순위 추천 비교</h3><table class="rec"><tr><th>방법</th><th>학생 A</th><th>학생 B</th><th>두 문제가<br>비슷한 정도</th></tr>${cmp}</table></div>`;document.getElementById("pop").scrollIntoView({behavior:"smooth",block:"nearest"})}
 </script>
 </body>
