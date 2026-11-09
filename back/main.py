@@ -1,7 +1,7 @@
 #fastapi 라이브러리에서 FastAPI 클래스 가져오기
 from fastapi import FastAPI
 from pydantic import BaseModel
-from recommender import get_debug_value
+from back.routers.recommender import get_debug_value
 # from typing import Optional
 # import pymysql
 # import random
