@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>학습 경로 | ZPD 내비</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="learning-path.css">
+</head>
+<body class="path">
+  <main class="page">
+    <nav aria-label="학습 경로">
+      <div class="ends"><span>출발</span><span>도착</span></div>
+      <ol id="stages" class="stages"></ol>
+    </nav>
+
+    <section class="qcard">
+      <div class="qhead">
+        <div class="qinfo">
+          <p id="concept" class="concept"></p>
+          <p class="qline"><span id="qnum" class="qnum"></span><span id="qtext" class="qtext"></span></p>
+        </div>
+        <div class="qtools">
+          <div class="tools" role="group" aria-label="그리기 도구">
+            <button id="tool-pen" class="tbtn" type="button" aria-pressed="true" aria-label="펜" title="펜"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>
+            <button id="tool-eraser" class="tbtn" type="button" aria-pressed="false" aria-label="지우개" title="지우개"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
+          </div>
+          <button id="study" class="study" type="button" aria-haspopup="dialog">개념 공부하기</button>
+        </div>
+      </div>
+
+      <!-- 왼쪽: 보기 / 오른쪽: 풀이 캔버스 -->
+      <div class="qmain">
+        <div id="options" class="options" role="radiogroup" aria-labelledby="qtext"></div>
+        <div id="scratch" class="scratch">
+          <canvas id="board" aria-label="풀이 공간"></canvas>
+          <span class="scratch-hint">여기에 풀이를 적어 보세요</span>
+        </div>
+      </div>
+
+      <div class="tbar">
+        <button id="check" class="pbtn" type="button" disabled>정답 확인</button>
+        <button id="next" class="pbtn" type="button" hidden>다음 문항으로 이동 →</button>
+      </div>
+      <div id="explain" class="explain" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <!-- 개념 설명 팝업 (다른 팝업과 같은 overlay / modal 디자인) -->
+  <div id="concept-modal" class="overlay" hidden>
+    <div class="modal concept-modal" role="dialog" aria-modal="true" aria-labelledby="concept-title">
+      <h2 id="concept-title"></h2>
+      <div id="concept-body" class="concept-body" aria-live="polite"></div>
+      <div class="modal-btns">
+        <button id="concept-retry" class="btn" type="button" hidden>다시 시도</button>
+        <button id="concept-close" class="btn primary" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="footer"></div>
+
+  <script>
+    const stageNames = ['난이도 하', '난이도 중하', '난이도 중', '난이도 중상', '난이도 상'];
+
+    // TODO: 실제 추천 결과(API)로 바꿔주세요.
+    // 형식: { stage: 0~4(난이도 단계), concept, text, options:[...4개], answer: 정답 번호(0부터), explain }
+    const questions = [
+      { stage: 0, concept: '문자의 사용과 일차방정식',
+        text: '일차함수 y = ax + b의 그래프가 점 (0, 4)를 지나고 x절편이 2일 때, a + b의 값은?',
+        options: ['−2', '0', '2', '6'], answer: 2,
+        explain: '(0, 4)를 지나므로 b = 4. (2, 0)을 대입하면 2a + 4 = 0 이므로 a = −2. 따라서 a + b = 2' },
+      { stage: 1, concept: '문자의 사용과 일차방정식',
+        text: '일차방정식 3x − 5 = 2x + 4의 해는?',
+        options: ['7', '8', '9', '10'], answer: 2,
+        explain: 'x항은 왼쪽으로, 숫자는 오른쪽으로 옮기면 3x − 2x = 4 + 5 이므로 x = 9' },
+      { stage: 2, concept: '문자의 사용과 일차방정식',
+        text: 'x에 대한 일차방정식 2x + a = 3x − 4의 해가 x = 5일 때, 상수 a의 값은?',
+        options: ['−1', '1', '3', '5'], answer: 1,
+        explain: 'x = 5를 대입하면 10 + a = 11 이므로 a = 1' },
+      { stage: 3, concept: '문자의 사용과 일차방정식',
+        text: 'x에 대한 방정식 ax + 6 = 2x − 3의 해가 x = 3일 때, a의 값은?',
+        options: ['−3', '−1', '1', '3'], answer: 1,
+        explain: 'x = 3을 대입하면 3a + 6 = 3 이므로 3a = −3, 따라서 a = −1' },
+      { stage: 4, concept: '문자의 사용과 일차방정식',
+        text: '연속하는 세 자연수의 합이 72일 때, 가장 큰 수는?',
+        options: ['22', '23', '24', '25'], answer: 3,
+        explain: '가운데 수를 n이라 하면 (n − 1) + n + (n + 1) = 3n = 72 이므로 n = 24. 가장 큰 수는 n + 1 = 25' }
+    ];
+
+    let i = 0, picked = null;
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, text) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    };
+
+    // 위쪽 5단계: 지난 단계는 연한 초록, 지금 단계는 진한 초록
+    function renderStages(cur) {
+      const ol = $('stages');
+      ol.replaceChildren();
+      stageNames.forEach((name, s) => {
+        const li = el('li', 'stage' + (s < cur ? ' done' : s === cur ? ' active' : ''), name);
+        if (s === cur) li.setAttribute('aria-current', 'step');
+        ol.append(li);
+        if (s < stageNames.length - 1) {
+          const arrow = el('li', 'arrow', '→');
+          arrow.setAttribute('aria-hidden', 'true');
+          ol.append(arrow);
+        }
+      });
+    }
+
+    function render() {
+      const q = questions[i];
+      picked = null;
+      renderStages(q.stage);
+      $('concept').textContent = '개념: ' + q.concept;
+      $('qnum').textContent = (i + 1) + '.';
+      $('qtext').textContent = q.text;
+
+      const box = $('options');
+      box.replaceChildren();
+      q.options.forEach((t, k) => {
+        const label = el('label', 'opt');
+        const input = el('input');
+        input.type = 'radio';
+        input.name = 'opt';
+        input.onchange = () => {
+          picked = k;
+          [...box.children].forEach((c, j) => c.classList.toggle('selected', j === k));
+          $('check').disabled = false;
+        };
+        label.append(input, el('span', 'num', String(k + 1)), el('span', '', t));
+        box.append(label);
+      });
+
+      const ex = $('explain');
+      ex.textContent = '';
+      ex.className = 'explain';
+      $('check').hidden = false;
+      $('check').disabled = true;
+      $('next').hidden = true;
+      $('next').textContent = i === questions.length - 1 ? '학습 마치기' : '다음 문항으로 이동 →';
+      if (typeof clearBoard === 'function') clearBoard(); // 새 문제에서는 풀이 공간을 깨끗하게
+    }
+
+    $('check').onclick = () => {
+      if (picked === null) return;
+      const q = questions[i];
+      const ok = picked === q.answer;
+
+      [...$('options').children].forEach((label, k) => {
+        label.querySelector('input').disabled = true;
+        label.classList.remove('selected');
+        if (k === q.answer) { label.classList.add('correct'); label.append(el('span', 'tag', '정답')); }
+        else if (k === picked) { label.classList.add('wrong'); label.append(el('span', 'tag', '내 답')); }
+      });
+
+      const ex = $('explain');
+      ex.className = 'explain ' + (ok ? 'right' : 'wrong');
+      ex.replaceChildren(el('strong', '', ok ? '정답입니다.' : '오답입니다.'), document.createTextNode(' ' + q.explain));
+
+      $('check').hidden = true;
+      $('next').hidden = false;
+      $('next').focus({ preventScroll: true });
+      ex.scrollIntoView({ block: 'nearest' });
+    };
+
+    $('next').onclick = () => {
+      if (i < questions.length - 1) {
+        i++;
+        render();
+        document.querySelector('.page').scrollTo(0, 0);
+      } else {
+        location.href = 'result.html'; // TODO: 학습을 마친 뒤 이동할 페이지
+      }
+    };
+
+    render();
+  </script>
+  <script>
+    // footer.html을 불러와서 #footer 자리에 넣어요
+    fetch('footer.html').then(r => r.text()).then(t => { document.getElementById('footer').innerHTML = t; });
+  </script>
+<script>
+    // ===== 개념 공부 팝업 (Gemini) =====
+    // TODO: 내 서버 주소로 바꿔주세요 (예: '/api/concept'). 비워두면 샘플 설명이 나와요.
+    // 주의: Gemini API 키는 이 파일(브라우저)에 절대 넣지 마세요. 서버(concept_server.py)에만 둬요.
+    const CONCEPT_API_URL = '';
+
+    const SAMPLE_CONCEPT = `(샘플 설명이에요. 서버를 연결하면 AI가 설명해 줘요.)
+
+일차방정식은 x처럼 모르는 수가 들어 있는 등식이에요. 예를 들면 2x + 4 = 0 이에요.
+
+1. 꼭 알아야 할 말
+- 문자: 모르는 수를 x로 대신 적어요.
+- 해: 등식이 맞도록 만드는 x의 값이에요.
+
+2. 예제 풀이
+3x - 5 = 2x + 4
+먼저 x가 있는 항은 왼쪽으로, 숫자는 오른쪽으로 옮겨요. 옮기면 + - 부호가 바뀌어요.
+3x - 2x = 4 + 5
+계산하면 x = 9 예요.
+
+3. 자주 하는 실수
+- 항을 옮길 때 부호를 안 바꿔요.
+- 한쪽 식만 계산해요.
+
+한 줄 정리: 양쪽을 같은 방법으로 정리해서 x = (숫자) 모양으로 만들어요.`;
+
+    const conceptModal = $('concept-modal');
+    const conceptBody = $('concept-body');
+    const conceptCache = new Map(); // 같은 개념은 한 번만 물어봐서 API 한도를 아껴요
+    let openToken = 0;
+
+    function loadConcept(concept) {
+      if (conceptCache.has(concept)) return conceptCache.get(concept);
+      const p = (async () => {
+        if (!CONCEPT_API_URL) { await new Promise(r => setTimeout(r, 800)); return SAMPLE_CONCEPT; }
+        const res = await fetch(CONCEPT_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ concept })
+        });
+        if (res.status === 429) throw new Error('rate');
+        if (!res.ok) throw new Error('fail');
+        const data = await res.json();
+        if (!data.text) throw new Error('fail');
+        return data.text;
+      })();
+      conceptCache.set(concept, p);
+      p.catch(() => conceptCache.delete(concept)); // 실패하면 다음에 다시 물어봐요
+      return p;
+    }
+
+    function setBody(msg, loading) {
+      conceptBody.replaceChildren();
+      if (loading) {
+        const spin = el('span', 'spin');
+        spin.setAttribute('aria-hidden', 'true');
+        conceptBody.append(spin);
+      }
+      conceptBody.append(document.createTextNode(msg)); // 글자 그대로 보여줘서 안전해요
+    }
+
+    async function openConcept() {
+      const concept = questions[i].concept;
+      const token = ++openToken;
+      $('concept-title').textContent = '개념: ' + concept;
+      $('concept-retry').hidden = true;
+      setBody('개념 설명을 불러오고 있어요…', true);
+      conceptModal.hidden = false;
+      $('concept-close').focus();
+      try {
+        const text = await loadConcept(concept);
+        if (token === openToken) setBody(text, false);
+      } catch (e) {
+        if (token !== openToken) return;
+        setBody(e.message === 'rate'
+          ? '지금 질문이 몰려 있어요. 잠시 뒤에 다시 시도해 주세요.'
+          : '개념 설명을 불러오지 못했어요. 다시 시도해 주세요.', false);
+        $('concept-retry').hidden = false;
+      }
+    }
+
+    function closeConcept() { openToken++; conceptModal.hidden = true; $('study').focus(); }
+
+    $('study').onclick = openConcept;
+    $('concept-retry').onclick = openConcept;
+    $('concept-close').onclick = closeConcept;
+    conceptModal.addEventListener('click', e => { if (e.target === conceptModal) closeConcept(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !conceptModal.hidden) closeConcept(); });
+  </script>
+<script>
+    // ===== 풀이 캔버스 (펜 / 지우개) =====
+    const scratch = $('scratch');
+    const board = $('board');
+    const ctx = board.getContext('2d');
+    const INK = '#14231b';
+    let strokes = [];   // 그린 선을 모두 기억해 두면 화면 크기가 바뀌어도 다시 그릴 수 있어요
+    let cur = null;
+    let tool = 'pen';
+
+    function segment(s, a, b) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = s.w;
+      ctx.strokeStyle = INK;
+      ctx.globalCompositeOperation = s.tool === 'eraser' ? 'destination-out' : 'source-over';
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function redraw() {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, board.width, board.height);
+      ctx.restore();
+      strokes.forEach(s => {
+        if (s.pts.length === 1) segment(s, s.pts[0], [s.pts[0][0] + 0.01, s.pts[0][1]]);
+        for (let k = 1; k < s.pts.length; k++) segment(s, s.pts[k - 1], s.pts[k]);
+      });
+    }
+
+    function sizeBoard() {
+      const r = scratch.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      board.width = Math.round(r.width * dpr);
+      board.height = Math.round(r.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      redraw();
+    }
+
+    function clearBoard() {
+      strokes = [];
+      cur = null;
+      scratch.classList.remove('has-ink');
+      redraw();
+    }
+
+    const point = e => {
+      const r = board.getBoundingClientRect();
+      return [e.clientX - r.left, e.clientY - r.top];
+    };
+
+    board.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      board.setPointerCapture(e.pointerId);
+      const p = point(e);
+      cur = { tool, w: tool === 'eraser' ? 20 : 2.5, pts: [p] };
+      strokes.push(cur);
+      scratch.classList.add('has-ink');
+      segment(cur, p, [p[0] + 0.01, p[1]]); // 점 하나만 찍어도 보이게
+    });
+    board.addEventListener('pointermove', e => {
+      if (!cur) return;
+      const p = point(e);
+      segment(cur, cur.pts[cur.pts.length - 1], p);
+      cur.pts.push(p);
+    });
+    ['pointerup', 'pointercancel'].forEach(t => board.addEventListener(t, () => { cur = null; }));
+
+    function setTool(t) {
+      tool = t;
+      $('tool-pen').setAttribute('aria-pressed', String(t === 'pen'));
+      $('tool-eraser').setAttribute('aria-pressed', String(t === 'eraser'));
+    }
+    $('tool-pen').onclick = () => setTool('pen');
+    $('tool-eraser').onclick = () => setTool('eraser');
+
+    new ResizeObserver(sizeBoard).observe(scratch); // 처음과 화면 크기가 바뀔 때 크기를 맞춰요
+  </script>
+</body>
+</html>

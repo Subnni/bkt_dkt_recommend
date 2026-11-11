@@ -1,0 +1,554 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>ZPD 내비</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 레이아웃: 도로 표지판(고속도로 초록 판 + 흰 테두리)을 한 곳에만 크게 쓰고, 나머지는 조용한 종이색 바탕의 단일 컬럼. 경로 안내는 번호 표지판을 화살표로 잇는 구조. */
+:root{
+  --bg:#EDF0EC;
+  --surface:#FFFFFF;
+  --surface-2:#F4F6F3;
+  --ink:#0F1D17;
+  --ink-2:#465850;
+  --line:#D2D9D3;
+  --sign:#0B6B49;
+  --sign-ink:#FFFFFF;
+  --sign-soft:#DCEEE5;
+  --warn:#A84A08;
+  --warn-soft:#FBEADB;
+  --font-display:"Black Han Sans","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --font-body:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0C1511; --surface:#14211B; --surface-2:#1A2A23; --ink:#E7F0EA; --ink-2:#9FB2A8; --line:#2B3D34;
+    --sign:#3DBE8E; --sign-ink:#04150D; --sign-soft:#173126; --warn:#F2A15F; --warn-soft:#3A2516;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0C1511; --surface:#14211B; --surface-2:#1A2A23; --ink:#E7F0EA; --ink-2:#9FB2A8; --line:#2B3D34;
+  --sign:#3DBE8E; --sign-ink:#04150D; --sign-soft:#173126; --warn:#F2A15F; --warn-soft:#3A2516;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.65;
+  word-break:keep-all;overflow-wrap:break-word;
+  padding-block:0 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.shell{max-width:760px;margin:0 auto}
+h1,h2,h3,p,ol,ul{margin:0}
+h1,h2{font-family:var(--font-display);font-weight:400;line-height:1.25;text-wrap:balance}
+h1{font-size:1.9rem}
+h2{font-size:1.35rem}
+h1:focus,h2:focus{outline:none}
+button{font:inherit;color:inherit}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.08em;color:var(--ink-2);text-transform:uppercase}
+.muted{color:var(--ink-2)}
+
+/* 상단 바 */
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:16px 12px;min-height:64px}
+.logo{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-display);font-size:1.05rem}
+.sign{position:relative;background:var(--sign);color:var(--sign-ink);border-radius:10px}
+.sign::after{content:"";position:absolute;inset:3px;border:2px solid currentColor;border-radius:7px;pointer-events:none;opacity:.92}
+.logo .sign{padding:4px 12px;line-height:1.3}
+
+/* 버튼 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:12px;border:2px solid var(--sign);background:var(--sign);color:var(--sign-ink);font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.small{min-height:40px;padding:0 14px;font-size:.92rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,.chip:focus-visible,.stopbtn:focus-visible,.legbtn:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+/* 진입 */
+.hero{display:grid;gap:22px;padding-block:8px 8px}
+.board{padding:28px 24px 26px;display:grid;gap:6px}
+.board .kicker{font-size:.9rem;font-weight:700;letter-spacing:.06em;position:relative;z-index:1}
+.board h1{font-size:clamp(2.6rem,12vw,4rem);line-height:1.1;position:relative;z-index:1}
+.board .sub{font-size:1rem;position:relative;z-index:1}
+.lead{font-size:1.05rem;max-width:34em}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;list-style:none;padding:0}
+.flow li.s{padding:6px 12px;border-radius:999px;background:var(--sign-soft);font-weight:700;font-size:.9rem}
+.flow li.a{color:var(--ink-2)}
+.notice{display:grid;gap:12px}
+.notice dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px}
+.notice dt{font-weight:700;color:var(--ink-2);font-size:.9rem}
+.notice dd{margin:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+
+/* 진단 평가 */
+.qhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-block:4px 12px}
+.qcount{font-size:1.1rem;font-weight:600}
+.meter{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--sign)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-block:14px 18px}
+.chip{width:40px;height:40px;border-radius:10px;border:2px solid var(--line);background:var(--surface);font-family:var(--font-mono);font-weight:600;cursor:pointer}
+.chip.ans{background:var(--sign-soft);border-color:var(--sign-soft)}
+.chip.cur{border-color:var(--sign);box-shadow:inset 0 0 0 1px var(--sign)}
+.qcard{display:grid;gap:16px}
+.tag{display:inline-block;justify-self:start;padding:2px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);font-size:.8rem;font-weight:700;color:var(--ink-2)}
+.tag.zpd{background:var(--sign-soft);border-color:transparent;color:var(--ink)}
+.stem{font-size:1.15rem;font-weight:500;line-height:1.6}
+.opts{display:grid;gap:10px}
+.opt{position:relative;display:grid;grid-template-columns:2rem 1fr auto;align-items:center;gap:10px;min-height:52px;padding:10px 14px;border:2px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer}
+.opt input{position:absolute;opacity:0;pointer-events:none}
+.opt:has(input:focus-visible){outline:3px solid var(--ink);outline-offset:2px}
+.opt .mark{font-size:1.25rem;line-height:1}
+.opt.sel{border-color:var(--sign);background:var(--sign-soft)}
+.opt.right{border-color:var(--sign);background:var(--sign-soft);cursor:default}
+.opt.wrong{border-color:var(--warn);background:var(--warn-soft);cursor:default}
+.opt.locked{cursor:default}
+.flag{font-size:.78rem;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--surface);border:1px solid currentColor}
+.opt.right .flag{color:var(--sign)}
+.opt.wrong .flag{color:var(--warn)}
+.navrow{display:flex;justify-content:space-between;gap:12px;margin-top:18px}
+.hint{margin-top:12px;color:var(--warn);font-weight:500;font-size:.92rem}
+.confirm{display:grid;gap:12px;margin-bottom:16px;padding:16px;border-radius:12px;background:var(--warn-soft);border:1px solid var(--warn)}
+.fb{padding:12px 14px;border-radius:10px;font-size:.95rem}
+.fb.ok{background:var(--sign-soft)}
+.fb.no{background:var(--warn-soft)}
+
+/* 분석 로딩 */
+.loading{display:grid;gap:26px;padding-block:36px;justify-items:start}
+.road{position:relative;width:100%;height:14px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+.road::before{content:"";position:absolute;inset:5px 0;background:repeating-linear-gradient(90deg,var(--sign) 0 18px,transparent 18px 34px);animation:drive 1s linear infinite}
+@keyframes drive{to{transform:translateX(34px)}}
+.steps{list-style:none;padding:0;display:grid;gap:12px;width:100%}
+.steps li{display:grid;grid-template-columns:28px 1fr;align-items:center;gap:12px;color:var(--ink-2)}
+.steps .dot{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:.8rem;font-weight:700}
+.steps li.now{color:var(--ink);font-weight:700}
+.steps li.now .dot{border-color:var(--sign);border-top-color:transparent;animation:spin .9s linear infinite}
+.steps li.done{color:var(--ink)}
+.steps li.done .dot{background:var(--sign);border-color:var(--sign);color:var(--sign-ink)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* 리포트 */
+.stack{display:grid;gap:32px;padding-block:8px}
+.sec{display:grid;gap:14px}
+.sechead{display:grid;gap:4px}
+.chart{display:grid}
+.crow,.caxis{display:grid;grid-template-columns:6rem 1fr 3.2rem;align-items:center}
+.clab{font-weight:500;font-size:.95rem;padding-right:10px;line-height:1.35;display:grid;gap:2px;justify-items:start}
+.clab .weaktag{font-size:.7rem;font-weight:700;color:var(--warn);border:1px solid var(--warn);border-radius:999px;padding:0 6px;line-height:1.5}
+.ctrack{position:relative;height:46px;background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:20% 100%;border-right:1px solid var(--line)}
+.ctrack::after{content:"";position:absolute;left:60%;top:0;bottom:0;border-left:2px dashed var(--warn);opacity:.85}
+.cbar{position:absolute;left:0;top:12px;height:22px;background:var(--sign);border-radius:0 6px 6px 0}
+.cbar.weak{background:var(--warn)}
+.cval{font-family:var(--font-mono);font-weight:600;text-align:right;font-size:.95rem}
+.cval.weak{color:var(--warn)}
+.cthr,.cticks{position:relative;height:24px}
+.cthr span{position:absolute;left:60%;top:2px;transform:translateX(-50%);white-space:nowrap;font-size:.72rem;font-weight:700;color:var(--warn)}
+.cticks span{position:absolute;top:4px;transform:translateX(-50%);font-family:var(--font-mono);font-size:.72rem;color:var(--ink-2)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.85rem;color:var(--ink-2)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.weaklist{display:grid;gap:12px}
+.weakitem p{margin-top:2px}
+.pill{display:inline-block;padding:1px 10px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font-weight:700;font-size:.8rem;margin-right:6px}
+.metaline{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+summary{cursor:pointer;font-weight:700}
+details ol{padding-left:1.2rem;display:grid;gap:8px;margin-top:12px}
+details .note{margin-top:12px;font-size:.88rem;color:var(--ink-2)}
+
+/* 내비게이션 */
+.eta{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline}
+.eta b{font-family:var(--font-mono);font-size:1.4rem}
+.endcap{display:flex;justify-content:space-between;font-size:.78rem;font-weight:700;color:var(--ink-2);margin-bottom:4px;letter-spacing:.04em}
+.route{display:flex;align-items:stretch;list-style:none;padding:0;margin:0}
+.route li.stop{flex:1;min-width:0}
+.route li.arr{flex:0 0 18px;display:grid;place-items:center;color:var(--ink-2)}
+.stopbtn{width:100%;display:flex;flex-direction:column;align-items:center;gap:0;padding:10px 2px;border-radius:10px;border:2px solid var(--line);background:var(--surface);cursor:pointer;line-height:1.3}
+.stopbtn .n{font-family:var(--font-mono);font-weight:600;font-size:1.35rem}
+.stopbtn .pp{font-family:var(--font-mono);font-size:.74rem;color:var(--ink-2)}
+.stop.done .stopbtn{background:var(--sign-soft);border-color:var(--sign-soft)}
+.stop.now .stopbtn{background:var(--sign);border-color:var(--sign);color:var(--sign-ink)}
+.stop.now .pp{color:var(--sign-ink)}
+.legs{list-style:none;padding:0;display:grid;border-top:1px solid var(--line)}
+.legs li{border-bottom:1px solid var(--line)}
+.legbtn{width:100%;display:grid;grid-template-columns:2.2rem 1fr auto;gap:12px;align-items:center;text-align:left;padding:12px 4px;background:none;border:0;cursor:pointer}
+.legbtn .n{font-family:var(--font-mono);font-weight:600;font-size:1.1rem}
+.legbtn .t{display:grid;line-height:1.4}
+.legbtn .t small{color:var(--ink-2);font-size:.82rem}
+.legbtn .st{font-size:.8rem;font-weight:700;color:var(--ink-2);text-align:right}
+.legs li.now .st{color:var(--sign)}
+.legs li.now .n{color:var(--sign)}
+.arrive{display:grid;gap:12px;justify-items:start}
+
+@media (max-width:480px){
+  h1{font-size:1.6rem}
+  .board{padding:24px 18px 22px}
+  .card{padding:16px}
+  .crow,.caxis{grid-template-columns:5.2rem 1fr 3rem}
+  .navrow .btn{flex:1}
+}
+@media (prefers-reduced-motion: reduce){
+  .road::before,.steps li.now .dot{animation:none}
+}
+</style>
+
+<div class="shell">
+  <header class="bar" id="bar"></header>
+  <main id="view"></main>
+</div>
+
+<script>
+// <core>
+/* ───────── 데이터: 중학교 2학년 수학 예시 문항 ───────── */
+const ZPD=0.7, WEAK=0.6;
+const CONCEPTS=[
+  {id:'expr',name:'식의 계산',note:'지수법칙과 분배법칙을 먼저 복습해 보세요.'},
+  {id:'eq',name:'일차방정식',note:'이항과 분모 없애기(양변에 최소공배수 곱하기)를 점검해 보세요.'},
+  {id:'sys',name:'연립방정식',note:'가감법과 대입법으로 한 문자를 없애는 과정을 점검해 보세요.'},
+  {id:'func',name:'일차함수',note:'기울기와 절편의 뜻, 두 점을 지나는 직선의 식을 점검해 보세요.'},
+  {id:'tri',name:'삼각형의 성질',note:'이등변삼각형의 성질과 외심·내심의 각도 관계를 점검해 보세요.'}
+];
+const DIAG=[
+  {c:'expr',q:'(2x²y) × (3xy²)을 간단히 하면?',o:['5x³y³','6x³y³','6x²y²','6x³y²'],a:1},
+  {c:'eq',q:'일차방정식 3x − 5 = 7의 해는?',o:['2','3','4','5'],a:2},
+  {c:'sys',q:'x + y = 5, x − y = 1일 때, x의 값은?',o:['1','2','3','4'],a:2},
+  {c:'func',q:'일차함수 y = 2x − 3의 그래프의 y절편은?',o:['−3','−2','2','3'],a:0},
+  {c:'tri',q:'이등변삼각형 ABC에서 AB = AC이고 ∠A = 40°일 때, ∠B의 크기는?',o:['60°','65°','70°','80°'],a:2},
+  {c:'expr',q:'3(x − 2) − 2(x − 5)를 간단히 하면?',o:['x + 4','x − 4','5x + 4','x + 16'],a:0},
+  {c:'eq',q:'일차방정식 (x + 1)/2 − (x − 1)/3 = 2의 해는?',o:['5','6','7','8'],a:2},
+  {c:'sys',q:'연립방정식 2x + y = 7, x + 3y = 11의 해를 x = a, y = b라 할 때, ab의 값은?',o:['5','6','8','10'],a:1},
+  {c:'func',q:'두 점 (1, 2), (3, 8)을 지나는 직선의 기울기는?',o:['2','3','4','6'],a:1},
+  {c:'tri',q:'직각삼각형의 빗변의 길이가 10일 때, 이 삼각형의 외접원의 반지름의 길이는?',o:['4','5','10','20'],a:1}
+];
+/* p0: 평균적인 학생이 맞힐 확률(문항 난이도 사전값) */
+const POOL=[
+  {id:'e1',c:'expr',p0:.85,q:'3a² × 2a를 간단히 하면?',o:['5a³','6a³','6a²','5a²'],a:1,ex:'3a² × 2a = (3 × 2) · a²⁺¹ = 6a³'},
+  {id:'e2',c:'expr',p0:.60,q:'(−2a)³을 간단히 하면?',o:['−8a³','−6a³','6a³','8a³'],a:0,ex:'(−2a)³ = (−2)³ · a³ = −8a³'},
+  {id:'e3',c:'expr',p0:.35,q:'(6x²y − 3xy²) ÷ 3xy를 계산하면?',o:['2x + y','3x − y','2x − y','2xy − y'],a:2,ex:'각 항을 3xy로 나누면 6x²y ÷ 3xy = 2x, −3xy² ÷ 3xy = −y 이므로 2x − y'},
+  {id:'q1',c:'eq',p0:.85,q:'일차방정식 2x − 3 = 9의 해는?',o:['3','4','6','12'],a:2,ex:'2x = 12 이므로 x = 6'},
+  {id:'q2',c:'eq',p0:.60,q:'일차방정식 2(x − 1) = 3x + 1의 해는?',o:['−3','−1','1','3'],a:0,ex:'2x − 2 = 3x + 1 → −x = 3 → x = −3'},
+  {id:'q3',c:'eq',p0:.35,q:'집에서 학교까지 시속 4km로 가면 시속 6km로 갈 때보다 1시간이 더 걸린다. 집에서 학교까지의 거리는?',o:['8km','12km','16km','24km'],a:1,ex:'거리를 x라 하면 x/4 − x/6 = 1. 양변에 12를 곱하면 3x − 2x = 12 이므로 x = 12'},
+  {id:'s1',c:'sys',p0:.80,q:'x + y = 8, x − y = 2일 때, x의 값은?',o:['3','4','5','6'],a:2,ex:'두 식을 더하면 2x = 10 이므로 x = 5'},
+  {id:'s2',c:'sys',p0:.60,q:'닭과 토끼가 모두 10마리 있고 다리의 수의 합이 28개일 때, 토끼는 몇 마리인가?',o:['3마리','4마리','5마리','6마리'],a:1,ex:'닭 x마리, 토끼 y마리라 하면 x + y = 10, 2x + 4y = 28. 첫 식에 2를 곱해 빼면 2y = 8 이므로 y = 4'},
+  {id:'s3',c:'sys',p0:.35,q:'십의 자리 숫자와 일의 자리 숫자의 합이 9인 두 자리 자연수가 있다. 십의 자리와 일의 자리를 바꾼 수는 원래 수보다 27이 크다. 원래의 수는?',o:['27','36','45','54'],a:1,ex:'십의 자리 x, 일의 자리 y라 하면 x + y = 9, (10y + x) − (10x + y) = 27 → y − x = 3. 따라서 x = 3, y = 6 이고 원래 수는 36'},
+  {id:'f1',c:'func',p0:.85,q:'일차함수 y = 3x + 2의 그래프의 기울기는?',o:['2','3','5','6'],a:1,ex:'y = ax + b 에서 기울기는 x의 계수 a 이므로 3'},
+  {id:'f2',c:'func',p0:.60,q:'일차함수 y = 2x − 6의 그래프의 x절편은?',o:['−6','−3','3','6'],a:2,ex:'y = 0 을 대입하면 2x − 6 = 0 이므로 x = 3'},
+  {id:'f3',c:'func',p0:.30,q:'일차함수 y = ax + b의 그래프가 점 (0, 4)를 지나고 x절편이 2일 때, a + b의 값은?',o:['−2','0','2','6'],a:2,ex:'(0, 4)를 지나므로 b = 4. (2, 0)을 대입하면 2a + 4 = 0 이므로 a = −2. 따라서 a + b = 2'},
+  {id:'t1',c:'tri',p0:.85,q:'이등변삼각형 ABC에서 꼭지각 ∠A의 크기가 100°일 때, 한 밑각의 크기는?',o:['30°','40°','50°','80°'],a:1,ex:'밑각의 크기는 (180° − 100°) ÷ 2 = 40°'},
+  {id:'t2',c:'tri',p0:.55,q:'삼각형 ABC의 외심을 O라 할 때, ∠A = 50°이면 ∠BOC의 크기는?',o:['50°','80°','100°','130°'],a:2,ex:'외심에서 중심각의 크기는 원주각의 2배이므로 ∠BOC = 2 × 50° = 100°'},
+  {id:'t3',c:'tri',p0:.30,q:'삼각형 ABC의 내심을 I라 할 때, ∠A = 60°이면 ∠BIC의 크기는?',o:['120°','90°','110°','150°'],a:0,ex:'∠BIC = 90° + ∠A/2 = 90° + 30° = 120°'}
+];
+
+/* ───────── 1단계 BKT ───────── */
+const BKT={L0:.30,T:.15,G:.22,S:.10};          // 초기 지식, 학습, 추측, 실수
+const sig=x=>1/(1+Math.exp(-x));
+const lgt=p=>{p=Math.min(.98,Math.max(.02,p));return Math.log(p/(1-p));};
+const pBkt=m=>m*(1-BKT.S)+(1-m)*BKT.G;          // 숙달 확률 → 정답 확률
+function runBKT(resp){
+  const m={},trace=[];
+  CONCEPTS.forEach(c=>m[c.id]=BKT.L0);
+  for(const x of resp){
+    const prior=m[x.c];
+    const post=x.r
+      ? prior*(1-BKT.S)/(prior*(1-BKT.S)+(1-prior)*BKT.G)
+      : prior*BKT.S/(prior*BKT.S+(1-prior)*(1-BKT.G));
+    const next=post+(1-post)*BKT.T;
+    m[x.c]=next;
+    trace.push({c:x.c,r:x.r,prior,mastery:next});
+  }
+  return {mastery:m,trace};
+}
+
+/* ───────── 2단계 DKT (BKT 출력 시퀀스를 입력으로 받는 경량 순환 모델) ───────── */
+const LINK={ // 앞 개념의 상태 변화가 다른 개념에 전이되는 비율(선수 관계)
+  expr:{eq:.30,func:.10},
+  eq:{sys:.30,func:.20,expr:.10},
+  sys:{func:.25,eq:.10},
+  func:{sys:.10,eq:.08},
+  tri:{}
+};
+function runDKT(trace,mastery){
+  const h={};
+  CONCEPTS.forEach(c=>h[c.id]=0);
+  for(const s of trace){
+    const pPrev=sig(1.2*h[s.c]+.8*lgt(pBkt(s.prior)));
+    const z=.30+.40*Math.abs(s.r-pPrev);                       // 예측이 빗나갈수록 많이 갱신
+    const cand=Math.tanh(.8*(2*s.r-1)+.25*lgt(s.mastery));     // 정오답 + BKT 숙달 확률
+    const old=h[s.c];
+    h[s.c]=(1-z)*old+z*cand;
+    const d=h[s.c]-old;
+    for(const [j,w] of Object.entries(LINK[s.c])) h[j]+=w*d;
+  }
+  const pc={};
+  CONCEPTS.forEach(c=>pc[c.id]=sig(1.2*h[c.id]+.8*lgt(pBkt(mastery[c.id]))));
+  return {h,pc};
+}
+const predict=(q,pc)=>sig(lgt(pc[q.c])+.9*(lgt(q.p0)-lgt(.6)));
+
+/* ───────── 3단계 ZPD 정렬 ───────── */
+function analyze(ans){
+  const resp=DIAG.map((q,i)=>({c:q.c,r:ans[i]===q.a?1:0}));
+  const b=runBKT(resp), d=runDKT(b.trace,b.mastery);
+  const concepts=CONCEPTS.map(c=>({
+    ...c,mastery:b.mastery[c.id],pc:d.pc[c.id],weak:b.mastery[c.id]<WEAK,
+    right:resp.filter(x=>x.c===c.id&&x.r).length,total:resp.filter(x=>x.c===c.id).length
+  }));
+  const ranked=POOL.map(q=>{const p=predict(q,d.pc);return {...q,p,delta:Math.abs(p-ZPD)};})
+    .sort((x,y)=>x.delta-y.delta||b.mastery[x.c]-b.mastery[y.c]);
+  return {correct:resp.filter(x=>x.r).length,total:resp.length,concepts,top:ranked.slice(0,5),ranked};
+}
+// </core>
+
+/* ───────── 화면 ───────── */
+const MARK=['①','②','③','④'];
+const CN=Object.fromEntries(CONCEPTS.map(c=>[c.id,c]));
+const pct=x=>Math.round(x*100);
+const $view=document.getElementById('view'), $bar=document.getElementById('bar');
+const S={view:'intro',i:0,ans:Array(DIAG.length).fill(null),a:null,stop:0,pick:{},checked:{},confirm:false};
+let timers=[];
+
+const ICON_HOME='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>';
+const ICON_ARROW='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+
+function go(v){S.view=v;S.confirm=false;render(true);window.scrollTo({top:0});}
+function goHome(){
+  timers.forEach(clearTimeout);timers=[];
+  S.i=0;S.ans.fill(null);S.a=null;S.stop=0;S.pick={};S.checked={};
+  go('intro');
+}
+
+function renderBar(){
+  $bar.innerHTML=`<span class="logo"><span class="sign">ZPD 내비</span></span>`+
+    (S.view!=='intro'?`<button class="btn ghost small" data-act="home" type="button">${ICON_HOME}처음으로</button>`:'');
+}
+
+function vIntro(){
+  return `<section class="hero">
+    <div class="sign board">
+      <p class="kicker">학습 내비게이션</p>
+      <h1 tabindex="-1">ZPD 내비</h1>
+      <p class="sub">정답 확률 70% 지점의 문항으로 안내합니다</p>
+    </div>
+    <p class="lead">진단 평가 결과를 BKT-DKT 순차 결합 알고리즘으로 분석해, 지금 풀면 가장 도움이 되는 문항을 ZPD 0.7 기준으로 골라 풀이 순서까지 안내합니다.</p>
+    <ol class="flow" aria-label="이용 순서">
+      <li class="s">진단 평가</li><li class="a" aria-hidden="true">→</li>
+      <li class="s">분석 리포트</li><li class="a" aria-hidden="true">→</li>
+      <li class="s">맞춤 문항 내비게이션</li>
+    </ol>
+    <div class="card notice">
+      <h2>진단 평가를 시작합니다</h2>
+      <dl>
+        <dt>문항</dt><dd>객관식 10문항, 약 10분</dd>
+        <dt>범위</dt><dd>중학교 2학년 수학 개념 5개를 두 문항씩 점검해요</dd>
+        <dt>풀이</dt><dd>이전·다음 버튼으로 오가며 답을 바꿀 수 있어요</dd>
+        <dt>제출</dt><dd>모든 문항에 답하면 마지막 문항에서 제출할 수 있어요</dd>
+      </dl>
+      <div class="cta-row"><button class="btn" data-act="start" type="button">진단 평가 시작하기 ${ICON_ARROW}</button></div>
+    </div>
+  </section>`;
+}
+
+function vQuiz(){
+  const q=DIAG[S.i], n=DIAG.length, last=S.i===n-1;
+  const answered=S.ans.filter(x=>x!==null).length;
+  const missing=S.ans.map((x,i)=>x===null?i+1:null).filter(Boolean);
+  const chips=DIAG.map((_,i)=>`<button type="button" class="chip${S.ans[i]!==null?' ans':''}${i===S.i?' cur':''}" data-act="jump" data-i="${i}" aria-label="${i+1}번 문항${S.ans[i]!==null?', 답 선택됨':''}"${i===S.i?' aria-current="step"':''}>${i+1}</button>`).join('');
+  const opts=q.o.map((t,k)=>`<label class="opt${S.ans[S.i]===k?' sel':''}"><input type="radio" name="quiz" value="${k}" data-scope="quiz"${S.ans[S.i]===k?' checked':''}><span class="mark">${MARK[k]}</span><span>${t}</span><span></span></label>`).join('');
+  const confirm=S.confirm?`<div class="confirm" role="alert"><p><b>진행 중인 평가 내용이 사라져요.</b> 처음 화면으로 돌아갈까요?</p><div class="cta-row"><button class="btn small" data-act="home-yes" type="button">처음으로 돌아가기</button><button class="btn ghost small" data-act="home-no" type="button">계속 풀기</button></div></div>`:'';
+  return `<section>
+    ${confirm}
+    <p class="eyebrow">진단 평가</p>
+    <div class="qhead"><h1 tabindex="-1" class="mono" style="font-family:var(--font-display)">문항 ${S.i+1}</h1><span class="qcount mono">${answered} / ${n} 응답</span></div>
+    <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${answered}" aria-label="응답한 문항 수"><i style="width:${answered/n*100}%"></i></div>
+    <div class="chips" role="group" aria-label="문항 이동">${chips}</div>
+    <div class="card qcard">
+      <span class="tag">${CN[q.c].name}</span>
+      <p class="stem">${q.q}</p>
+      <div class="opts" role="radiogroup" aria-label="보기">${opts}</div>
+    </div>
+    <div class="navrow">
+      <button class="btn ghost" data-act="prev" type="button"${S.i===0?' disabled':''}>이전</button>
+      ${last
+        ? `<button class="btn" data-act="submit" type="button"${missing.length?' disabled':''}>평가 제출</button>`
+        : `<button class="btn" data-act="next" type="button">다음 ${ICON_ARROW}</button>`}
+    </div>
+    ${last&&missing.length?`<p class="hint">아직 답하지 않은 문항: ${missing.join(', ')}번. 위의 번호를 눌러 이동하세요.</p>`:''}
+  </section>`;
+}
+
+function vLoading(){
+  const st=['BKT로 개념별 숙달 확률 계산','DKT로 개념 간 관계를 반영해 정답 확률 예측','ZPD 0.70에 가까운 문항 고르기'];
+  return `<section class="loading" aria-live="polite">
+    <div><p class="eyebrow">분석 중</p><h1 tabindex="-1" style="margin-top:4px">경로를 계산하고 있어요</h1></div>
+    <div class="road" aria-hidden="true"></div>
+    <ol class="steps">${st.map((t,i)=>`<li id="ls${i}" class="${i===0?'now':''}"><span class="dot"></span><span>${t}</span></li>`).join('')}</ol>
+  </section>`;
+}
+function setStage(k){
+  for(let i=0;i<3;i++){
+    const el=document.getElementById('ls'+i); if(!el) continue;
+    el.className=i<k?'done':i===k?'now':'';
+    el.querySelector('.dot').textContent=i<k?'✓':'';
+  }
+}
+function submit(){
+  S.a=analyze(S.ans);S.stop=0;S.pick={};S.checked={};
+  S.view='loading';render(true);window.scrollTo({top:0});
+  timers=[setTimeout(()=>setStage(1),1300),setTimeout(()=>setStage(2),2600),setTimeout(()=>{go('report')},3900)];
+}
+
+function qBlock(q){
+  const picked=S.pick[q.id], done=!!S.checked[q.id];
+  const opts=q.o.map((t,k)=>{
+    let cls='opt';
+    if(done){cls+=' locked';if(k===q.a)cls+=' right';else if(k===picked)cls+=' wrong';}
+    else if(picked===k)cls+=' sel';
+    const flag=done&&k===q.a?'<span class="flag">정답</span>':(done&&k===picked?'<span class="flag">내 답</span>':'<span></span>');
+    return `<label class="${cls}"><input type="radio" name="r-${q.id}" value="${k}" data-scope="cand" data-qid="${q.id}"${picked===k?' checked':''}${done?' disabled':''}><span class="mark">${MARK[k]}</span><span>${t}</span>${flag}</label>`;
+  }).join('');
+  const ok=done&&picked===q.a;
+  return `<div class="qcard">
+    <p class="stem">${q.q}</p>
+    <div class="opts" role="radiogroup" aria-label="보기">${opts}</div>
+    ${done?`<p class="fb ${ok?'ok':'no'}"><b>${ok?'정답입니다.':'오답입니다.'}</b> ${q.ex}</p>`
+          :`<div class="cta-row"><button class="btn small" data-act="check" data-qid="${q.id}" type="button"${picked===undefined?' disabled':''}>정답 확인</button></div>`}
+  </div>`;
+}
+const zoneTag=q=>q.delta<=.10?'ZPD 범위':'ZPD 근접';
+
+function chartHTML(a){
+  const rows=a.concepts.map(c=>{
+    const v=pct(c.mastery);
+    return `<div class="crow">
+      <div class="clab"><span>${c.name}</span>${c.weak?'<span class="weaktag">취약</span>':''}</div>
+      <div class="ctrack" role="img" aria-label="${c.name} 숙달도 ${v}%"><div class="cbar${c.weak?' weak':''}" style="width:${v}%"></div></div>
+      <div class="cval${c.weak?' weak':''}">${v}%</div>
+    </div>`;
+  }).join('');
+  const ticks=[0,20,40,60,80,100].map(t=>`<span style="left:${t}%">${t}</span>`).join('');
+  return `<div class="chart">
+    <div class="caxis"><span></span><div class="cthr"><span>취약 기준 60%</span></div><span></span></div>
+    ${rows}
+    <div class="caxis"><span></span><div class="cticks">${ticks}</div><span></span></div>
+  </div>`;
+}
+
+function vReport(){
+  const a=S.a, top=a.top[0];
+  const weak=a.concepts.filter(c=>c.weak).sort((x,y)=>x.mastery-y.mastery);
+  const low=[...a.concepts].sort((x,y)=>x.mastery-y.mastery)[0];
+  const weakHTML=weak.length
+    ? `<p>숙달도가 60% 미만인 개념은 <b>${weak.map(c=>`${c.name}(${pct(c.mastery)}%)`).join(', ')}</b>입니다.</p>
+       <div class="weaklist">${weak.map(c=>`<div class="weakitem"><span class="pill">취약</span><b>${c.name}</b> <span class="mono muted">${pct(c.mastery)}%</span><p>${c.right}/${c.total}문항을 맞혔어요. ${c.note}</p></div>`).join('')}</div>`
+    : `<p>숙달도가 60% 미만인 개념은 없습니다. 가장 낮은 개념은 <b>${low.name}(${pct(low.mastery)}%)</b>입니다.</p>`;
+  return `<div class="stack">
+    <section class="sec">
+      <div class="sechead"><p class="eyebrow">분석 리포트</p><h1 tabindex="-1">개념별 숙달도</h1>
+        <p class="muted">${a.total}문항 중 ${a.correct}문항을 맞혔어요.</p></div>
+      <div class="card">
+        ${chartHTML(a)}
+        <div class="legend" style="margin-top:10px"><span><i style="background:var(--sign)"></i>60% 이상</span><span><i style="background:var(--warn)"></i>60% 미만(취약)</span></div>
+      </div>
+      <div class="sec"><h2>취약 개념</h2>${weakHTML}</div>
+    </section>
+    <section class="sec">
+      <div class="sechead"><h2>최종 추천 문항</h2>
+        <p class="muted">후보 ${a.ranked.length}문항 중 예상 정답률이 ZPD 0.70에 가장 가까운 문항입니다.</p></div>
+      <div class="card" style="display:grid;gap:14px">
+        <div class="metaline"><span class="tag">${CN[top.c].name}</span><span class="tag zpd">${zoneTag(top)}</span>
+          <span class="mono">예상 정답률 <b>${pct(top.p)}%</b></span><span class="mono muted">ZPD 차 ${top.delta.toFixed(2)}</span></div>
+        ${qBlock(top)}
+      </div>
+      <div class="cta-row"><button class="btn" data-act="go-navi" type="button">풀이 순서 내비게이션 시작 ${ICON_ARROW}</button></div>
+    </section>
+    <details>
+      <summary>분석 방식 보기</summary>
+      <ol>
+        <li><b>BKT</b>: 응답을 푼 순서대로 개념별 숙달 확률을 갱신합니다. 초기 지식 ${BKT.L0}, 학습 ${BKT.T}, 추측 ${BKT.G}, 실수 ${BKT.S}를 사용합니다.</li>
+        <li><b>DKT</b>: BKT가 낸 숙달 확률과 정오답 시퀀스를 입력으로 받아, 식의 계산 → 일차방정식 → 연립방정식 → 일차함수로 이어지는 선수 관계를 반영한 개념별 정답 확률을 예측합니다.</li>
+        <li><b>ZPD 정렬</b>: 후보 문항의 난이도를 더해 문항별 예상 정답률을 구하고, 목표 ${ZPD.toFixed(2)}에 가까운 순서로 정렬합니다.</li>
+      </ol>
+      <p class="note">이 프로토타입의 DKT 단계는 학습된 신경망이 아니라 고정 가중치로 계산하는 경량 순환 모델입니다. 실제 서비스에서는 학습된 DKT 모델의 예측 API로 이 단계만 교체하면 됩니다. 문항은 중학교 2학년 수학 예시입니다.</p>
+    </details>
+    <div class="cta-row"><button class="btn ghost" data-act="home" type="button">${ICON_HOME}처음으로 돌아가기</button></div>
+  </div>`;
+}
+
+function vNavi(){
+  const R=S.a.top, k=S.stop, q=R[k];
+  const doneN=R.filter(x=>S.checked[x.id]).length, left=R.length-doneN;
+  const allDone=left===0;
+  const strip=R.map((x,i)=>{
+    const cls=S.checked[x.id]?'done':(i===k?'now':'');
+    const lab=S.checked[x.id]?'✓':(i+1);
+    return `<li class="stop ${cls}"><button type="button" class="stopbtn" data-act="stop" data-i="${i}" aria-label="${i+1}번째 문항, ${CN[x.c].name}, 예상 정답률 ${pct(x.p)}%"${i===k?' aria-current="step"':''}><span class="n">${lab}</span><span class="pp">${pct(x.p)}%</span></button></li>`+(i<R.length-1?`<li class="arr" aria-hidden="true">${ICON_ARROW}</li>`:'');
+  }).join('');
+  const legs=R.map((x,i)=>{
+    const done=S.checked[x.id], ok=done&&S.pick[x.id]===x.a;
+    const st=done?(ok?'완료 · 정답':'완료 · 오답'):(i===k?'안내 중':'대기');
+    return `<li class="${i===k?'now':''}"><button type="button" class="legbtn" data-act="stop" data-i="${i}"><span class="n">${i+1}</span><span class="t"><span>${CN[x.c].name}</span><small class="mono">예상 ${pct(x.p)}% · ZPD 차 ${x.delta.toFixed(2)}</small></span><span class="st">${st}</span></button></li>`;
+  }).join('');
+  const arrive=allDone?`<div class="card arrive"><h2 tabindex="-1">도착했어요</h2>
+      <p>추천 문항 ${R.length}개를 모두 풀었고 ${R.filter(x=>S.pick[x.id]===x.a).length}개를 맞혔어요.</p>
+      <div class="cta-row"><button class="btn ghost" data-act="to-report" type="button">리포트 다시 보기</button><button class="btn" data-act="home" type="button">${ICON_HOME}처음으로</button></div></div>`:'';
+  const cur=`<div class="card" style="display:grid;gap:14px">
+      <div class="metaline"><span class="eyebrow">${k+1}번째 안내</span><span class="tag">${CN[q.c].name}</span><span class="tag zpd">${zoneTag(q)}</span></div>
+      <p class="mono">예상 정답률 <b>${pct(q.p)}%</b> <span class="muted">· ZPD 0.70과 차이 ${q.delta.toFixed(2)}</span></p>
+      ${qBlock(q)}
+      ${S.checked[q.id]&&k<R.length-1?`<div class="cta-row"><button class="btn" data-act="next-stop" type="button">다음 문항으로 이동 ${ICON_ARROW}</button></div>`:''}
+    </div>`;
+  return `<div class="stack">
+    <section class="sec">
+      <div class="sechead"><p class="eyebrow">내비게이션</p><h1 tabindex="-1">풀이 순서 안내</h1>
+        <p class="muted">예상 정답률이 ZPD 0.70에 가까운 순서대로 안내합니다.</p></div>
+      <div class="eta"><span>남은 문항 <b>${left}</b></span><span class="muted">예상 소요 약 <b style="font-size:1.1rem">${left*2}</b>분</span></div>
+      <div><div class="endcap"><span>출발</span><span>도착</span></div><ol class="route" aria-label="풀이 순서">${strip}</ol></div>
+    </section>
+    ${arrive}
+    <section class="sec">${cur}</section>
+    <section class="sec"><h2>전체 경로</h2><ol class="legs">${legs}</ol></section>
+    <div class="cta-row"><button class="btn ghost" data-act="to-report" type="button">리포트로 돌아가기</button><button class="btn ghost" data-act="home" type="button">${ICON_HOME}처음으로 돌아가기</button></div>
+  </div>`;
+}
+
+function render(focus){
+  renderBar();
+  const v=S.view;
+  $view.innerHTML=v==='intro'?vIntro():v==='quiz'?vQuiz():v==='loading'?vLoading():v==='report'?vReport():vNavi();
+  if(focus){const h=$view.querySelector('h1,h2[tabindex]');if(h&&v!=='intro')h.focus({preventScroll:true});}
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const act=b.dataset.act;
+  if(act==='start'){S.i=0;go('quiz');}
+  else if(act==='prev'){S.i=Math.max(0,S.i-1);render(true);}
+  else if(act==='next'){S.i=Math.min(DIAG.length-1,S.i+1);render(true);}
+  else if(act==='jump'){S.i=+b.dataset.i;render(true);}
+  else if(act==='submit'){if(S.ans.every(x=>x!==null))submit();}
+  else if(act==='check'){S.checked[b.dataset.qid]=true;render();}
+  else if(act==='go-navi'){S.stop=0;go('navi');}
+  else if(act==='stop'){S.stop=+b.dataset.i;render(true);}
+  else if(act==='next-stop'){S.stop=Math.min(S.a.top.length-1,S.stop+1);render(true);window.scrollTo({top:0});}
+  else if(act==='to-report'){go('report');}
+  else if(act==='home'){
+    if(S.view==='quiz'&&S.ans.some(x=>x!==null)&&!S.confirm){S.confirm=true;render();window.scrollTo({top:0});}
+    else goHome();
+  }
+  else if(act==='home-yes'){goHome();}
+  else if(act==='home-no'){S.confirm=false;render();}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;if(t.type!=='radio')return;
+  if(t.dataset.scope==='quiz')S.ans[S.i]=+t.value;
+  else if(t.dataset.scope==='cand')S.pick[t.dataset.qid]=+t.value;
+  render();
+  const el=$view.querySelector('input:checked');if(el)el.focus({preventScroll:true});
+});
+
+render();
+</script>
+
+</body></html>

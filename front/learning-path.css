@@ -1,0 +1,131 @@
+/* learning-path.html 전용 스타일. style.css 다음에 불러오세요. body.path 안에서만 적용돼요. */
+
+body.path {
+  --green: #2d6a4f;
+  --ink: #14231b;
+  --line: #d9ddd5;
+  --bg: #edf0ea;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Noto Sans KR', 'baramM', sans-serif;
+}
+.path .page { max-width: 800px; padding: clamp(16px, 3vh, 32px) clamp(16px, 4vw, 32px) 24px; }
+
+/* 위쪽: 출발 → 난이도 5단계 → 도착 */
+.ends { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 11px; font-weight: 700; color: #3b4a41; }
+.stages { list-style: none; display: flex; align-items: center; gap: 6px; }
+.stage { flex: 1; display: grid; place-items: center; min-height: clamp(46px, 8vh, 62px); padding: 0 4px;
+  border: 1px solid var(--line); border-radius: 14px; background: #fff; text-align: center;
+  font-family: 'Black Han Sans', 'baramM', sans-serif; font-size: clamp(11px, 2.4vw, 17px); }
+.stage.active { background: var(--green); border-color: var(--green); color: #fff; }
+.stage.done { background: #dfece3; border-color: #b9d3c3; color: var(--green); }
+.arrow { flex: 0 0 auto; font-size: 13px; color: #3b4a41; }
+
+/* 문제 카드 */
+.qcard { margin-top: clamp(14px, 3vh, 24px); padding: clamp(18px, 3.5vh, 30px) clamp(16px, 3vw, 28px);
+  background: #fff; border: 1px solid #e2e6dd; border-radius: 20px; }
+.qhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.concept { font-family: 'Black Han Sans', 'baramM', sans-serif; font-size: clamp(14px, 2.2vh, 17px); }
+.qnum { margin-top: 14px; font-size: 17px; font-weight: 800; }
+.study { flex-shrink: 0; padding: 9px 16px; border: 2px solid var(--line); border-radius: 14px; background: #eff1ed;
+  color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none; }
+.study:hover { background: #e6eae2; }
+.qtext { margin: 14px 0 18px; font-size: clamp(15px, 2.3vh, 18px); line-height: 1.6; }
+
+/* 보기 */
+.options { display: flex; flex-direction: column; gap: 10px; }
+.opt { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 18px;
+  border: 2px solid var(--line); border-radius: 14px; background: #fff; font-size: 16px; cursor: pointer; }
+.opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.opt:focus-within { outline: 3px solid var(--green); outline-offset: 2px; }
+.num { width: 26px; height: 26px; flex-shrink: 0; display: grid; place-items: center;
+  border: 1.5px solid #5b6a60; border-radius: 50%; font-size: 13px; }
+.opt.selected { border-color: var(--green); background: #f1f6f2; }
+.opt.correct { border-color: var(--green); background: #dfece3; }
+.opt.wrong { border-color: #b5683a; background: #f8e8dc; }
+.opt.correct, .opt.wrong, .opt:has(input:disabled) { cursor: default; }
+.tag { margin-left: auto; padding: 1px 10px; border: 1.5px solid currentColor; border-radius: 999px; background: #fff; font-size: 12px; font-weight: 700; }
+.opt.correct .tag { color: var(--green); }
+.opt.wrong .tag { color: #8a4a22; }
+
+/* 해설 */
+.explain { margin-top: 16px; padding: 14px 16px; border-radius: 12px; font-size: 14px; line-height: 1.6; }
+.explain:empty { display: none; }
+.explain.wrong { background: #f8e8dc; }
+.explain.right { background: #dfece3; }
+
+/* 버튼 */
+.actions { margin-top: 20px; }
+.pbtn { padding: 12px 22px; border: 0; border-radius: 12px; background: var(--green); color: #fff; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.pbtn:disabled { background: #a9c0b3; cursor: default; }
+.pbtn:focus-visible, .study:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+
+/* 개념 공부하기: 버튼이 되면서 글꼴/커서를 맞춰요 */
+button.study { font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+
+/* 개념 설명 팝업: 기본 .overlay / .modal 디자인을 쓰고, 긴 글은 안에서 스크롤 */
+.path .modal.concept-modal { max-width: 560px; max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
+.path .concept-modal h2 { flex-shrink: 0; text-align: left; }
+.path .concept-body { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: 20px; padding-right: 6px;
+  text-align: left; white-space: pre-wrap; font-size: 14px; line-height: 1.8; }
+.path .concept-modal .modal-btns { flex-shrink: 0; }
+
+/* 팝업 버튼을 이 페이지의 초록 톤으로 */
+.path .modal .btn { background: #eff1ed; border: 2px solid var(--line); box-shadow: none; color: var(--ink); }
+.path .modal .btn.primary { background: var(--green); border-color: var(--green); color: #fff; box-shadow: 0 6px 14px rgba(45, 106, 79, .3); }
+.path .modal .btn:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+
+/* 불러오는 중 표시 */
+.spin { display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px;
+  border: 3px solid #cfd8cf; border-top-color: var(--green); border-radius: 50%; animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+/* 풀이 캔버스 */
+.scratch { position: relative; margin-top: 18px; height: clamp(160px, 28vh, 280px); border: 2px dashed var(--line);
+  border-radius: 14px; background: #fcfdfb; overflow: hidden; }
+#board { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.scratch-hint { position: absolute; inset: 0; display: grid; place-items: center; color: #6f7b73; font-size: 14px; pointer-events: none; }
+.scratch.has-ink .scratch-hint { display: none; }
+
+/* 아래 줄: 왼쪽 펜·지우개 / 오른쪽 정답 확인(다음 문항) */
+.tbar { margin-top: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tbtn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 12px;
+  background: #eff1ed; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.tbtn svg { width: 16px; height: 16px; }
+.tbtn[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+.tbtn:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+
+/* ===== 태블릿 가로 화면용 2단 구성 (왼쪽 보기 / 오른쪽 풀이 캔버스) ===== */
+.path .page { max-width: 1100px; padding: clamp(14px, 3vh, 28px) clamp(16px, 3vw, 32px) 24px; }
+
+.stage { min-height: clamp(44px, 8vh, 72px); font-size: clamp(14px, 1.9vw, 20px); }
+.arrow { font-size: 15px; }
+
+/* 위쪽: 왼쪽 개념+문제 / 오른쪽 펜·지우개·개념 공부하기 */
+.qinfo { flex: 1; min-width: 0; }
+.qline { display: flex; gap: 12px; margin-top: 12px; }
+.qnum { margin-top: 0; flex-shrink: 0; font-size: clamp(16px, 2.4vh, 20px); }
+.qtext { margin: 0; flex: 1; font-size: clamp(16px, 2.4vh, 20px); line-height: 1.6; }
+.qtools { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.tools { display: flex; gap: 8px; }
+.tbtn { width: clamp(44px, 7.4vh, 54px); height: clamp(44px, 7.4vh, 54px); padding: 0; justify-content: center; border-radius: 14px; }
+.tbtn svg { width: 20px; height: 20px; }
+.study { display: inline-flex; align-items: center; min-height: clamp(44px, 7.4vh, 54px); padding: 0 20px; }
+
+/* 가운데: 보기와 캔버스를 같은 높이로 나란히 */
+.qmain { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: clamp(12px, 2.4vh, 22px); align-items: stretch; }
+.options { gap: 12px; }
+.opt { padding: clamp(10px, 1.9vh, 18px) 20px; font-size: clamp(15px, 2.3vh, 19px); }
+.scratch { margin-top: 0; height: auto; min-height: 220px; }
+
+/* 아래: 오른쪽에 정답 확인 / 그 아래에 해설 */
+.tbar { justify-content: flex-end; margin-top: clamp(12px, 2.4vh, 20px); }
+.pbtn { padding: clamp(11px, 1.9vh, 15px) 26px; font-size: 16px; }
+
+/* 좁은 화면(폰·세로 태블릿)에서는 위아래로 쌓아요 */
+@media (max-width: 800px) {
+  .qhead { flex-direction: column; }
+  .qmain { grid-template-columns: 1fr; }
+  .scratch { min-height: 200px; }
+}

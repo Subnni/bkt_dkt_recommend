@@ -1,0 +1,26 @@
+/* result.html 전용 스타일. style.css 다음에 불러오세요. body.complete-body 안에서만 적용돼요. */
+
+/* 오른쪽 카드: 목록은 안에서 스크롤, 버튼은 카드 맨 아래에 고정 */
+.complete-body .box-roadmap { overflow: hidden !important; }
+
+.complete-body .box-roadmap h2 { font-weight: normal; }
+.complete-body .box-roadmap h2 strong { font-family: 'baramM', sans-serif; font-weight: 800; }
+
+.complete-body .roadmap-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 10px; padding-bottom: 8px; }
+
+.complete-body .roadmap-actions { flex-shrink: 0; display: flex; gap: 12px; margin-top: clamp(10px, 2vh, 18px); }
+.complete-body .roadmap-actions .btn,
+.complete-body .roadmap-actions .btn.primary {
+  flex: 1; padding: clamp(10px, 1.9vh, 14px) 8px; text-align: center; font-size: clamp(12px, 1.9vh, 14px);
+}
+.complete-body .roadmap-actions .btn:focus-visible { outline: 3px solid #7a9cf0; outline-offset: 2px; }
+
+/* 분석 방식 팝업: 기본 .overlay / .modal 디자인은 그대로 쓰고, 긴 내용만 안에서 스크롤 */
+.complete-body .modal.method { max-width: 560px; max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
+.complete-body .modal.method h2 { flex-shrink: 0; }
+.complete-body .method-body { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: 20px; padding-right: 6px; text-align: left; font-size: 13px; line-height: 1.7; }
+.complete-body .method-body ol { padding-left: 1.4em; display: flex; flex-direction: column; gap: 10px; }
+.complete-body .method-body h3 { margin: 20px 0 8px; font-size: 14px; }
+.complete-body .method-body p { margin: 0 0 8px; font-size: 13px; }
+.complete-body .modal.method .modal-btns { flex-shrink: 0; }
+.complete-body .modal.method .modal-btns .btn.primary { flex: 0 1 220px; }

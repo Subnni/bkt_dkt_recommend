@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>분석 중 | ZPD 내비</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="loading.css">
+</head>
+<body class="zpd">
+  <main class="page">
+    <header class="top">
+      <div class="brand"><span>프로젝트제목</span></div>
+      <button id="open-modal" class="home-btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>
+        </svg>
+        처음으로
+      </button>
+    </header>
+
+    <section class="analyzing" aria-live="polite">
+      <p class="eyebrow">분석 중</p>
+      <h1 class="title">경로를 계산하고 있어요</h1>
+
+      <div class="track" role="progressbar" aria-label="분석 진행 중"></div>
+
+      <ul class="steps">
+        <li class="pending"><span class="icon"></span>취약한 수학 개념 고르는 중...</li>
+        <li class="pending"><span class="icon"></span>적합한 문제 고르는 중...  </li>
+        <li class="pending"><span class="icon"></span>학습 로드맵 생성 중... </li>
+      </ul>
+    </section>
+
+    <!-- 취소 확인 팝업 (모델 작동과 별개) -->
+    <div id="modal" class="overlay" hidden>
+      <div class="modal">
+        <h2>학습 분석을 취소하고<br>처음으로 돌아가시겠나요?</h2>
+        <p>취소 후엔 처음부터 다시 시작해야 해요.</p>
+        <div class="modal-btns">
+          <button id="no" class="btn" type="button">아니오</button>
+          <a id="yes" class="btn primary" href="index.html">네</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer"></div>
+
+  <script>
+    // TODO: 실제 모델 API 주소로 바꿔주세요. 비워두면 3초 뒤 완료된 것처럼 동작해요.
+    const API_URL = '';
+
+    async function analyze() {
+      if (!API_URL) return new Promise(r => setTimeout(() => r({}), 3000));
+      const res = await fetch(API_URL, { method: 'POST' /* body: 풀이 데이터 */ });
+      return res.json();
+    }
+
+    // 팝업과 상관없이 계속 실행돼요
+    analyze().then(data => {
+      sessionStorage.setItem('result', JSON.stringify(data));
+      location.href = 'result.html';
+    }).catch(() => alert('분석 중 문제가 생겼어요. 다시 시도해 주세요.'));
+
+    // 단계 표시: i번째 단계는 돌아가는 중, 앞 단계는 완료, 뒤 단계는 대기
+    // (보여주기용이에요. 실제 진행 상황과 연결하려면 서버 응답에 맞춰 setStep을 호출하세요)
+    const steps = [...document.querySelectorAll('.steps li')];
+    function setStep(i) {
+      steps.forEach((li, idx) => {
+        li.className = idx < i ? 'done' : idx === i ? 'active' : 'pending';
+      });
+    }
+    setStep(0);
+    setTimeout(() => setStep(1), 1000);
+    setTimeout(() => setStep(2), 2000);
+
+    const modal = document.getElementById('modal');
+    document.getElementById('open-modal').onclick = () => modal.hidden = false;
+    document.getElementById('no').onclick = () => modal.hidden = true;
+  </script>
+  <script>
+    // footer.html을 불러와서 #footer 자리에 넣어요
+    fetch('footer.html').then(r => r.text()).then(t => { document.getElementById('footer').innerHTML = t; });
+  </script>
+</body>
+</html>

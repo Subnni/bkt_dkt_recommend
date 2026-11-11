@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>나의 실력 분석 결과</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="result.css">
+</head>
+<body class="complete-body">
+  <main class="page complete">
+    <h1 class="title">나의 실력 분석 결과</h1>
+    <p class="sub">풀이 결과와 분석을 바탕으로 공부 로드맵을 만들었어요.</p>
+
+    <div class="result-grid">
+      <!-- 왼쪽 상단: 정오답 (스크롤) -->
+      <section class="card box-answers">
+        <h2>문제 정오답</h2>
+        <div class="table-wrap">
+          <table class="answers">
+            <thead><tr><th>문제</th><th>내가 푼 답</th><th>정답</th><th>결과</th></tr></thead>
+            <tbody id="answers"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 왼쪽 하단: 실력 분석 (가로 막대) -->
+      <section class="card box-analysis">
+        <h2>내 실력 분석</h2>
+        <p class="hint">취약한 개념 TOP 3 (점수가 높을수록 더 취약해요)</p>
+        <div id="bars" class="hbars"></div>
+      </section>
+
+      <!-- 오른쪽: 학습 네비게이션 (목록은 스크롤, 버튼은 아래 고정) -->
+      <section class="card box-roadmap">
+        <h2>나만의 <strong>학습 네비게이션</strong></h2>
+        <div class="roadmap-scroll">
+          <ol id="roadmap" class="roadmap"></ol>
+        </div>
+        <div class="roadmap-actions">
+          <!-- TODO: 학습 경로 페이지의 실제 주소로 바꿔주세요 -->
+          <button id="open-method" class="btn" type="button" aria-haspopup="dialog">분석 방식 확인</button>
+          <a class="btn primary" href="learning-path.html">학습 경로 따라가기</a>
+        </div>
+      </section>
+    </div>
+
+    <!-- 하단 중앙 감사 문구 -->
+    <p class="thanks">
+      귀중한 시간 내어 테스트에 참여해 주셔서 감사합니다!<br>
+      당신의 학업과 일상을 응원할게요 🍀
+              <a class="btn" href="index.html">처음으로</a>
+    </p>
+
+  </main>
+
+  <!-- 분석 방식 팝업 (loading.html의 취소 팝업과 같은 overlay / modal 디자인) -->
+  <div id="method-modal" class="overlay" hidden>
+    <div class="modal method" role="dialog" aria-modal="true" aria-labelledby="method-title">
+      <h2 id="method-title">분석한 방식은 다음과 같아요.</h2>
+      <div class="method-body">
+        <ol>
+          <li>학습자님이 지금까지 푼 문제를 바탕으로 BKT(Bayesian Knowledge Tracing) 모델이 어떤 개념을 잘 이해하고 있고, 어떤 개념을 더 공부해야 하는지 파악해요.</li>
+          <li>BKT가 선별한 취약 개념을 바탕으로, DKT(Deep Knowledge Tracing) 모델이 학습자님의 개념별 숙련도와 정오답 풀이 기록을 분석하여, 학습자님이 풀면 좋을 문제들의 예상 정답 확률을 예측해요.</li>
+          <li>ZPD(근접발달영역, Zone of Proximal Development)을 기반으로 문제들을 정렬하여 예상 정답 확률이 낮은 문항부터 높은 문항 순으로 정렬하고, 학습자님이 약 70%의 확률로 맞힐 수 있는 수준의 문제까지 단계별 문제 풀이 경로를 구성해요.</li>
+        </ol>
+
+        <h3>AI 모델 소개</h3>
+        <p><strong>BKT란?</strong> 학습자가 지금까지 푼 문제를 살펴보고, 어떤 개념을 잘 알고 있고 어떤 개념을 어려워하는지 파악하는 모델이에요.</p>
+        <p><strong>DKT란?</strong> 학습자가 지금까지 어떻게 문제를 풀었는지 분석하여, 앞으로 어떤 문제를 얼마나 잘 풀 수 있을지 예측하는 모델이에요.</p>
+      </div>
+      <div class="modal-btns">
+        <button id="close-method" class="btn primary" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="footer"></div>
+
+
+
+  <script>
+    // loading.html에서 저장한 API 응답. 없으면 아래 샘플로 보여줘요.
+    // 응답 형식 예시: { answers:[{question, mine, correct}], weak:[{concept, score}], roadmap:[{title, desc}] }
+    const sample = {
+      answers: Array.from({ length: 10 }, (_, i) => ({ question: `Q${i + 1}. 문제 내용`, mine: '3', correct: i % 3 ? '3' : '2' })),
+      weak: [{ concept: '취약 개념 1', score: 85 }, { concept: '취약 개념 2', score: 70 }, { concept: '취약 개념 3', score: 55 }],
+      roadmap: Array.from({ length: 5 }, (_, i) => ({ title: `${i + 1}단계. 학습 내용`, desc: '설명을 여기에 넣어주세요' }))
+    };
+    let data = sample;
+    try { const saved = JSON.parse(sessionStorage.getItem('result')); if (saved && saved.answers) data = saved; } catch (e) {}
+
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    document.getElementById('answers').innerHTML = data.answers.map(a => {
+      const ok = String(a.mine) === String(a.correct);
+      return `<tr class="${ok ? 'ok' : 'no'}"><td>${esc(a.question)}</td><td>${esc(a.mine)}</td><td>${esc(a.correct)}</td><td class="mark">${ok ? 'O' : 'X'}</td></tr>`;
+    }).join('');
+
+    document.getElementById('bars').innerHTML = data.weak.slice(0, 3).map(w =>
+      `<div class="hbar-item"><span class="concept">${esc(w.concept)}</span><div class="hbar-track"><div class="hbar" style="width:${Number(w.score) || 0}%"></div></div><span class="score">${esc(w.score)}점</span></div>`
+    ).join('');
+
+    document.getElementById('roadmap').innerHTML = data.roadmap.map(s =>
+      `<li class="step"><span class="dot"></span><div class="step-text"><strong>${esc(s.title)}</strong><p>${esc(s.desc)}</p></div></li>`
+    ).join('');
+  </script>
+  <script>
+    // footer.html을 불러와서 #footer 자리에 넣어요
+    fetch('footer.html').then(r => r.text()).then(t => { document.getElementById('footer').innerHTML = t; });
+  </script>
+<script>
+    // 분석 방식 팝업: 버튼으로 열고, 닫기 버튼 / 바깥 영역 클릭 / Esc 키로 닫아요
+    const methodModal = document.getElementById('method-modal');
+    const openBtn = document.getElementById('open-method');
+    const closeBtn = document.getElementById('close-method');
+    function closeMethod() { methodModal.hidden = true; openBtn.focus(); }
+    openBtn.onclick = () => { methodModal.hidden = false; closeBtn.focus(); };
+    closeBtn.onclick = closeMethod;
+    methodModal.addEventListener('click', e => { if (e.target === methodModal) closeMethod(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !methodModal.hidden) closeMethod(); });
+  </script>
+</body>
+</html>

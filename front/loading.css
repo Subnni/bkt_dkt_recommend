@@ -1,0 +1,65 @@
+/* loading.html 전용 스타일. style.css 다음에 불러오세요. body.zpd 안에서만 적용돼서 다른 페이지엔 영향이 없어요. */
+
+body.zpd {
+  --green: #2d6a4f;
+  --ink: #14231b;
+  --line: #d6dbd2;
+  --bg: #edf0ea;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Noto Sans KR', 'baramM', sans-serif;
+}
+
+.zpd .page { max-width: 1000px; padding: clamp(16px, 4vh, 40px) clamp(20px, 5vw, 56px) 0; }
+
+/* 상단: 로고 + 처음으로 버튼 */
+.top { display: flex; justify-content: space-between; align-items: center; }
+
+.brand { display: inline-block; padding: 2px; border: 3px solid var(--green); border-radius: 14px; background: #fff; }
+.brand span { display: block; padding: 3px 12px; border-radius: 9px; background: var(--green); color: #fff;
+  font-family: 'Black Han Sans', 'baramM', sans-serif; font-size: 18px; letter-spacing: .02em; }
+
+.home-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border: 2px solid var(--line);
+  border-radius: 14px; background: #eff1ed; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.home-btn:hover { background: #e6eae2; }
+.home-btn:focus-visible, .zpd .btn:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.home-btn svg { width: 18px; height: 18px; }
+
+/* 본문 */
+.analyzing { margin-top: clamp(32px, 9vh, 80px); }
+.eyebrow { font-size: 12px; font-weight: 700; color: #3b4a41; }
+.zpd .title { display: block; margin: 8px 0 clamp(20px, 4vh, 32px); font-family: 'Black Han Sans', 'baramM', sans-serif;
+  font-size: clamp(26px, 5vh, 38px); font-weight: 400; line-height: 1.25; color: var(--ink); }
+
+/* 점선 진행 바 */
+.track { position: relative; height: 14px; border-radius: 999px; border: 1px solid var(--line); background: #f6f7f3; overflow: hidden; }
+.track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; transform: translateY(-50%);
+  background: repeating-linear-gradient(90deg, var(--green) 0 18px, transparent 18px 34px);
+  background-size: 34px 100%; animation: dash .8s linear infinite; }
+@keyframes dash { to { background-position: 34px 0; } }
+
+/* 단계 목록 */
+.steps { list-style: none; margin-top: clamp(20px, 4vh, 32px); display: flex; flex-direction: column; gap: clamp(14px, 3vh, 22px); }
+.steps li { display: flex; align-items: center; gap: 14px; font-size: clamp(14px, 2vh, 16px); }
+.icon { width: 24px; height: 24px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; }
+
+.steps .pending { opacity: .45; }
+.steps .pending .icon { border: 3px solid #cfd8cf; }
+
+.steps .done .icon { background: var(--green); }
+.steps .done .icon::after { content: ""; width: 6px; height: 11px; border: solid #fff; border-width: 0 2.5px 2.5px 0;
+  transform: translate(0, -1px) rotate(45deg); }
+
+.steps .active { font-weight: 800; }
+.steps .active .icon { border: 3px solid #cfd8cf; border-top-color: var(--green); animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 취소 팝업도 초록 톤으로 */
+.zpd .modal { background: #fff; }
+.zpd .btn.primary { background: var(--green); box-shadow: 0 6px 14px rgba(45, 106, 79, .35); }
+.zpd .btn { color: var(--ink); background: #eff1ed; box-shadow: none; border: 2px solid var(--line); }
+.zpd .btn.primary { color: #fff; border-color: var(--green); }
+
+@media (prefers-reduced-motion: reduce) {
+  .track::before, .steps .active .icon { animation: none; }
+}
