@@ -1,7 +1,7 @@
 """ZPD 내비 서버
 
 실행 (back 폴더에서):
-    pip install fastapi uvicorn
+    pip install fastapi uvicorn pandas
     uvicorn main:app --reload --port 8000
 
 API
@@ -9,12 +9,37 @@ API
     POST /api/analyze     내 답 → 개념별 숙달도 + 추천 문항 5개
 
 ※ analyze() 안의 run_bkt / run_dkt / predict 가 지금은 가벼운 계산식이에요.
-   학습시킨 pyBKT·PyTorch DKT 로 바꾸려면 그 세 함수만 교체하면 돼요.
-   (반환 모양만 지키면 프론트는 손대지 않아도 돼요)
+    학습시킨 pyBKT·PyTorch DKT 로 바꾸려면 그 세 함수만 교체하면 돼요.
+    (반환 모양만 지키면 프론트는 손대지 않아도 돼요)
 """
+"""ZPD 내비 서버
+
+실행 (back 폴더에서):
+    pip install fastapi uvicorn pandas
+    uvicorn main:app --reload --port 8000
+
+API
+    GET  /api/diagnosis   진단 문항 10개 (정답은 안 보냄)
+    POST /api/analyze     내 답 → 개념별 숙달도 + 추천 문항 5개
+    GET  /api/health      문제은행·DKT·BKT 로드 상태
+    POST /api/bkt/diagnose, /api/dkt/predict   로드한 학습 모델 직접 호출(검증용)
+
+모델 파일 (back/models/): dkt_model.pth, item2idx.json(.csv), bkt_model.pkl  + back/dkt.py
+
+※ analyze() 안의 run_bkt / run_dkt / predict 가 지금은 가벼운 계산식이에요.
+    학습시킨 pyBKT·PyTorch DKT 로 바꾸려면 그 세 함수만 교체하면 돼요.
+    (반환 모양만 지키면 프론트는 손대지 않아도 돼요)
+"""
+import ast
+import html
+import json
 import math
+import pickle
+import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -30,7 +55,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ───────── 데이터: 중학교 2학년 수학 예시 문항 ─────────
+# ───────── 데이터: 중학교 2학년 수학 예시 문항(폴백용) ─────────
 ZPD, WEAK = 0.7, 0.6
 BKT = {"L0": .30, "T": .15, "G": .22, "S": .10}  # 초기 지식, 학습, 추측, 실수
 
@@ -42,9 +67,11 @@ CONCEPTS = [
     {"id": "tri", "name": "삼각형의 성질", "note": "이등변삼각형의 성질과 외심·내심의 각도 관계를 점검해 보세요."},
 ]
 NAME = {c["id"]: c["name"] for c in CONCEPTS}
+LABEL_TO_CID = {c["name"]: c["id"] for c in CONCEPTS} | {c["id"]: c["id"] for c in CONCEPTS}
 
 # 진단 문항 (c: 개념, o: 보기, a: 정답 번호 0부터)
-DIAG = [
+# 결과 테스트용 진단평가 문항 정답 : 2, 3, 3, 1, 3, 1, 3, 2, 2, 2
+FALLBACK_DIAG = [
     {"id": "d1", "c": "expr", "q": "(2x²y) × (3xy²)을 간단히 하면?", "o": ["5x³y³", "6x³y³", "6x²y²", "6x³y²"], "a": 1},
     {"id": "d2", "c": "eq", "q": "일차방정식 3x − 5 = 7의 해는?", "o": ["2", "3", "4", "5"], "a": 2},
     {"id": "d3", "c": "sys", "q": "x + y = 5, x − y = 1일 때, x의 값은?", "o": ["1", "2", "3", "4"], "a": 2},
@@ -58,7 +85,7 @@ DIAG = [
 ]
 
 # 추천 후보 문항 (p0: 평균적인 학생이 맞힐 확률 = 문항 난이도 사전값, ex: 해설)
-POOL = [
+FALLBACK_POOL = [
     {"id": "e1", "c": "expr", "p0": .85, "q": "3a² × 2a를 간단히 하면?", "o": ["5a³", "6a³", "6a²", "5a²"], "a": 1, "ex": "3a² × 2a = (3 × 2) · a²⁺¹ = 6a³"},
     {"id": "e2", "c": "expr", "p0": .60, "q": "(−2a)³을 간단히 하면?", "o": ["−8a³", "−6a³", "6a³", "8a³"], "a": 0, "ex": "(−2a)³ = (−2)³ · a³ = −8a³"},
     {"id": "e3", "c": "expr", "p0": .35, "q": "(6x²y − 3xy²) ÷ 3xy를 계산하면?", "o": ["2x + y", "3x − y", "2x − y", "2xy − y"], "a": 2, "ex": "각 항을 3xy로 나누면 6x²y ÷ 3xy = 2x, −3xy² ÷ 3xy = −y 이므로 2x − y"},
@@ -75,6 +102,626 @@ POOL = [
     {"id": "t2", "c": "tri", "p0": .55, "q": "삼각형 ABC의 외심을 O라 할 때, ∠A = 50°이면 ∠BOC의 크기는?", "o": ["50°", "80°", "100°", "130°"], "a": 2, "ex": "외심에서 중심각의 크기는 원주각의 2배이므로 ∠BOC = 2 × 50° = 100°"},
     {"id": "t3", "c": "tri", "p0": .30, "q": "삼각형 ABC의 내심을 I라 할 때, ∠A = 60°이면 ∠BIC의 크기는?", "o": ["120°", "90°", "110°", "150°"], "a": 0, "ex": "∠BIC = 90° + ∠A/2 = 90° + 30° = 120°"},
 ]
+
+DIAG = [dict(x) for x in FALLBACK_DIAG]
+POOL = [dict(x) for x in FALLBACK_POOL]
+BANK_SOURCE = "fallback"  # 'csv' 또는 'fallback'(목업)
+
+
+# ───────── 문제은행 CSV 로더 ─────────
+# 실제 CSV 형식 (problembank_kr)
+#   · 보기  : "A || B || C || D" 처럼 한 칸에 '문자열'로 들어 있음 (리스트·JSON 아님)
+#   · 정답  : 번호가 아니라 정답 '문장' (예: "Both are correct") → 보기와 대조해서 번호를 구함
+#   · 한글  : MCO_KR / MCA_KR 은 일부 행만 채워져 있음 → 비면 영문 컬럼으로 대체
+#   · 본문  : HTML · MathML · Wiris 수식 이미지가 섞여 있음 → 일반 텍스트로 변환
+#   · 개념  : skill / skill_name / problem_id 컬럼이 전부 비어 있음 → 값이 있으면 쓰고,
+#             없으면 키워드로 5개 개념 중 하나로 '추정'(임시). 추정 불가 문항은 제외.
+OPT_SEP = re.compile(r"\s*\|\|\s*")
+ALLOW_ENGLISH_OPTIONS = False  # True 면 한글로 못 바꾼 영문 보기도 그대로 사용
+
+CONCEPT_KEYWORDS = [  # 위에서부터 먼저 걸리는 개념으로 분류 (임시 추정용)
+    ("sys", r"연립|가감법|대입법"),
+    ("func", r"일차함수|기울기|절편"),
+    ("tri", r"이등변|외심|내심|삼각형"),
+    ("eq", r"^(?!.*부등식).*방정식"),  # 부등식 문항은 제외
+    ("expr", r"지수법칙|단항식|다항식|식을 간단|식을 전개|거듭제곱"),
+]
+MIN_PER_CONCEPT = 2  # 진단은 개념당 2문항이므로, CSV에서 문항이 이보다 적은 개념이 있으면 폴백 사용
+
+EN_TO_KR = {  # MCO_KR 이 비어 있을 때, 번역이 확실한 짧은 보기만 한글로 치환
+    "true": "참", "false": "거짓", "yes": "예", "no": "아니요",
+    "agree": "동의", "disagree": "비동의", "positive": "양수", "negative": "음수",
+    "impossible": "불가능하다", "unlikely": "가능성이 낮다", "likely": "가능성이 높다",
+    "certain": "반드시 일어난다",
+    "equallylikelyasnot": "일어날 가능성과 일어나지 않을 가능성이 같다",
+}
+
+
+def _pick_col(df: pd.DataFrame, candidates: list[str]) -> str | None:
+    norm_map = {
+        "".join(ch.lower() for ch in str(col) if ch.isalnum()): col
+        for col in df.columns
+    }
+    for cand in candidates:
+        key = "".join(ch.lower() for ch in str(cand) if ch.isalnum())
+        if key in norm_map:
+            return norm_map[key]
+    return None
+
+
+def _blank(v) -> bool:
+    return v is None or (not isinstance(v, (list, str)) and pd.isna(v)) or (isinstance(v, str) and not v.strip())
+
+
+# ── 수식(MathML) → 일반 텍스트 ──
+def _mml(el) -> str:
+    tag = el.tag.split("}")[-1]
+    if tag in ("mn", "mi", "mtext", "ms"):
+        return (el.text or "").strip()
+    if tag == "mo":
+        t = (el.text or "").strip()
+        return f" {t} " if t in ("=", "<", ">", "≤", "≥", "≠") else t
+    k = [_mml(c) for c in el]
+
+    def wrap(t):
+        return t if re.fullmatch(r"[\w.̅]+", t) else f"({t})"
+
+    if tag == "mfrac" and len(k) == 2:
+        return f"{wrap(k[0])}/{wrap(k[1])}"
+    if tag == "msup" and len(k) == 2:
+        return f"{wrap(k[0])}^{wrap(k[1])}"
+    if tag == "msub" and len(k) == 2:
+        return f"{k[0]}_{wrap(k[1])}"
+    if tag == "msubsup" and len(k) == 3:
+        return f"{k[0]}_{wrap(k[1])}^{wrap(k[2])}"
+    if tag == "msqrt":
+        return "√(" + "".join(k) + ")"
+    if tag == "mroot" and len(k) == 2:
+        return f"{wrap(k[1])}√({k[0]})"
+    if tag == "menclose":
+        txt = "".join(k)
+        return "".join(ch + "̅" for ch in txt) if "top" in el.get("notation", "") else txt  # 순환마디 윗줄
+    if tag == "mfenced":
+        return "(" + ",".join(k) + ")"
+    if tag == "mtr":
+        return " ".join(k)
+    if tag == "mtable":
+        return "; ".join(k)
+    return "".join(k)
+
+
+def _math_to_text(ml: str) -> str:
+    try:
+        s = re.sub(r'\sxmlns(:\w+)?="[^"]*"', "", ml)
+        s = s.replace("&lt;", "\x01").replace("&gt;", "\x02").replace("&amp;", "\x03")
+        s = html.unescape(s).replace("&", "\x03")
+        out = _mml(ET.fromstring(s))
+        return out.replace("\x01", "<").replace("\x02", ">").replace("\x03", "&")
+    except Exception:
+        return re.sub(r"<[^>]+>", "", html.unescape(ml))  # 변환 실패 시 태그만 제거
+
+
+def _clean(raw) -> str:
+    """HTML/MathML/Wiris 가 섞인 셀 → 일반 텍스트"""
+    if _blank(raw):
+        return ""
+    s = str(raw)
+
+    def wiris(m):  # Wiris 이미지는 data-mathml 속성에 «math»…«/math» 형태로 수식이 들어 있음
+        ml = (m.group(1).replace("&laquo;", "<").replace("&raquo;", ">")
+              .replace("&uml;", '"').replace("&sect;#160;", " "))
+        return " " + _math_to_text(ml) + " "
+
+    s = re.sub(r'<img[^>]*data-mathml="([^"]*)"[^>]*>', wiris, s)
+
+    def pic(m):  # 수식이 아닌 그림: 설명(alt)이 있으면 글로 넣고, 없으면 [그림] 표시
+        alt = re.search(r'alt="([^"]*)"', m.group(0))
+        alt = html.unescape(alt.group(1)).strip() if alt else ""
+        return f" [그림 설명: {alt}] " if len(alt) >= 15 else " [그림] "
+
+    s = re.sub(r"<img[^>]*>", pic, s)
+    s = re.sub(r"<math.*?</math>", lambda m: " " + _math_to_text(m.group(0)) + " ", s, flags=re.S)
+    s = re.sub(r"<br\s*/?>|</p>|</div>|</li>", "\n", s, flags=re.I)
+    s = re.sub(r"<[^>]+>", "", s)
+    s = html.unescape(s).replace("\xa0", " ")
+    s = re.sub(r"[ \t]+", " ", s)
+    s = re.sub(r"\s*\n\s*", "\n", s)
+    return s.strip()
+
+
+# ── 보기 / 정답 ──
+def _split_options(raw) -> list[str]:
+    """보기 한 칸 → 리스트. 'A || B || C' 가 기본, JSON·파이썬 리스트·'|' 구분도 허용"""
+    if isinstance(raw, list):
+        return [str(x) for x in raw]
+    if _blank(raw):
+        return []
+    text = str(raw).strip()
+    if OPT_SEP.search(text):
+        return [p for p in OPT_SEP.split(text) if p.strip()]
+    if text.startswith("["):
+        for parser in (json.loads, ast.literal_eval):
+            try:
+                parsed = parser(text)
+                if isinstance(parsed, list):
+                    return [str(x) for x in parsed]
+            except Exception:
+                pass
+    if "|" in text:
+        return [p.strip() for p in text.split("|") if p.strip()]
+    return []
+
+
+def _norm(s: str) -> str:
+    """보기와 정답 문장을 비교하기 위한 정규화 (공백·대소문자·'4.30%' vs '4.3%')"""
+    t = re.sub(r"\s+", "", str(s)).lower().rstrip(".")
+    m = re.fullmatch(r"(-?\d+(?:\.\d+)?)(%?)", t)
+    return f"{float(m.group(1)):g}{m.group(2)}" if m else t
+
+
+def _find_index(options: list[str], answer: str) -> int | None:
+    if not options or not answer:
+        return None
+    normed = [_norm(o) for o in options]
+    a = _norm(answer)
+    return normed.index(a) if normed.count(a) == 1 else None  # 없거나 모호하면 None
+
+
+def _build_choices(en_o, en_a, kr_o, kr_a):
+    """(보기 리스트, 정답 번호) 또는 None. 한글 우선, 없으면 영문(+간단 번역)"""
+    en_opts = [_clean(x) for x in _split_options(en_o)]
+    kr_opts = [_clean(x) for x in _split_options(kr_o)]
+    if any(not o for o in en_opts):
+        en_opts = []
+    if any(not o for o in kr_opts):
+        kr_opts = []
+    idx = _find_index(en_opts, _clean(en_a))
+
+    if idx is not None and kr_opts and len(kr_opts) == len(en_opts):
+        return kr_opts, idx                      # 영문으로 정답 위치를 찾고, 같은 위치의 한글 보기를 사용
+    kr_idx = _find_index(kr_opts, _clean(kr_a))
+    if kr_idx is not None:
+        return kr_opts, kr_idx                   # 한글 보기·한글 정답만으로 해결
+    if idx is not None:
+        return [EN_TO_KR.get(_norm(o), o) for o in en_opts], idx  # 영문 보기(가능하면 한글로 치환)
+    return None
+
+
+def _resolve_concept(skill_val, skill_name_val, text: str) -> str | None:
+    for v in (skill_val, skill_name_val):
+        if not _blank(v):
+            s = str(v).strip()
+            if s in LABEL_TO_CID:
+                return LABEL_TO_CID[s]
+            for c in CONCEPTS:
+                if c["name"] in s or s in c["name"]:
+                    return c["id"]
+    for cid, pat in CONCEPT_KEYWORDS:  # skill 컬럼이 비어 있으면 키워드로 추정
+        if re.search(pat, text, flags=re.S):
+            return cid
+    return None
+
+
+def _find_csv() -> Path | None:
+    here = Path(__file__).resolve().parent
+    for folder in (here.parent / "data" / "sample", here / "data" / "sample", here):
+        exact = folder / "problembank_kr.csv"
+        if exact.is_file():
+            return exact
+        found = sorted(folder.glob("problembank_kr*.csv"))  # 'problembank_kr - 시트1 2.csv' 같은 이름도 허용
+        if found:
+            return found[0]
+    return None
+
+
+def _pick_diag(items: list[dict]) -> list[dict]:
+    """개념당 2문항씩, 보기가 많은 문항(찍기 확률이 낮은 문항)을 우선해서 진단 10문항 구성"""
+    diag, used = [], set()
+
+    def add(it):
+        diag.append({k: it[k] for k in ("id", "c", "q", "o", "a")})
+        used.add(it["id"])
+
+    for min_opts in (4, 3, 2):
+        for c in CONCEPTS:
+            n = sum(1 for d in diag if d["c"] == c["id"])
+            for it in items:
+                if n >= 2 or len(diag) >= 10:
+                    break
+                if it["c"] == c["id"] and it["id"] not in used and len(it["o"]) >= min_opts:
+                    add(it)
+                    n += 1
+    for min_opts in (4, 3, 2):
+        for it in items:
+            if len(diag) >= 10:
+                break
+            if it["id"] not in used and len(it["o"]) >= min_opts:
+                add(it)
+    return diag
+
+
+def load_problem_bank():
+    """problembank_kr*.csv 로드 시도; 실패하면 폴백 문항 유지"""
+    global DIAG, POOL, BANK_SOURCE
+
+    def use_fallback():
+        global DIAG, POOL, BANK_SOURCE
+        BANK_SOURCE = "fallback"
+        DIAG = [dict(x) for x in FALLBACK_DIAG]
+        POOL = [dict(x) for x in FALLBACK_POOL]
+
+    csv_path = _find_csv()
+    if csv_path is None:
+        use_fallback()
+        print("[INFO] 문제은행 CSV 파일이 없어 기본 예시 문항을 사용합니다.")
+        return
+
+    try:
+        df = None
+        for enc in ("utf-8-sig", "utf-8", "cp949"):
+            try:
+                df = pd.read_csv(csv_path, encoding=enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        if df is None or df.empty:
+            raise ValueError("CSV 파일이 비어 있거나 인코딩을 읽을 수 없습니다.")
+
+        type_col = _pick_col(df, ["Answer Types", "Answer Type", "문항유형"])
+        q_col = _pick_col(df, ["Problem Body KR", "Problem Body", "question", "stem", "문제", "문항"])
+        o_en = _pick_col(df, ["Multiple Choice Options", "options", "choices", "보기"])
+        o_kr = _pick_col(df, ["MCO_KR"])
+        a_en = _pick_col(df, ["Multiple Choice Answers", "answer", "correct", "정답"])
+        a_kr = _pick_col(df, ["MCA_KR"])
+        skill_col = _pick_col(df, ["skill", "concept", "concept_id", "개념"])
+        skill_name_col = _pick_col(df, ["skill_name", "concept_name"])
+        id_col = _pick_col(df, ["problem_id", "id", "question_id", "qid", "번호"])
+        ex_col = _pick_col(df, ["ex", "explanation", "solution", "해설"])
+        p0_col = _pick_col(df, ["p0", "difficulty", "p_init", "난이도"])
+
+        if not q_col or not (o_en or o_kr) or not (a_en or a_kr):
+            raise ValueError(f"필수 컬럼 누락: 현재 컬럼={list(df.columns)}")
+
+        def cell(row, col):
+            return row[col] if col else None
+
+        loaded, used_ids, skipped = [], set(), {}
+
+        def skip(reason):
+            skipped[reason] = skipped.get(reason, 0) + 1
+
+        for idx, row in df.iterrows():
+            if type_col and not _blank(row[type_col]):
+                t_norm = "".join(ch.lower() for ch in str(row[type_col]) if ch.isalnum())
+                if "multiplechoice" not in t_norm and "객관식" not in t_norm:
+                    skip("객관식 아님")
+                    continue
+
+            question = _clean(row[q_col])
+            if not question:
+                skip("문제 본문 없음")
+                continue
+            if "[그림]" in question:
+                skip("그림이 있는데 설명이 없음")
+                continue
+
+            choices = _build_choices(cell(row, o_en), cell(row, a_en), cell(row, o_kr), cell(row, a_kr))
+            if choices is None:
+                skip("보기/정답 해석 불가(정답이 보기와 안 맞거나 비어 있음)")
+                continue
+            options, ans_idx = choices
+            if len(options) < 2:
+                skip("보기 2개 미만")
+                continue
+            if not ALLOW_ENGLISH_OPTIONS and any(re.search(r"[A-Za-z]{3,}", o) for o in options):
+                skip("한글 보기가 없어 영문 그대로 남음")
+                continue
+
+            cid = _resolve_concept(cell(row, skill_col), cell(row, skill_name_col), question)
+            if cid is None:
+                skip("5개 개념에 해당 안 됨")
+                continue
+
+            qid = str(row[id_col]).strip() if id_col and not _blank(row[id_col]) else f"q_{idx + 1}"
+            if qid in used_ids:
+                qid = f"{qid}_{idx + 1}"
+            used_ids.add(qid)
+
+            p0 = 0.60
+            if p0_col and not _blank(row[p0_col]):
+                try:
+                    p0 = min(0.95, max(0.05, float(row[p0_col])))
+                except ValueError:
+                    pass
+
+            ex = _clean(row[ex_col]) if ex_col else ""
+            loaded.append({
+                "id": qid, "c": cid, "p0": p0, "q": question,
+                "o": options, "a": ans_idx, "ex": ex or "제공된 해설이 없습니다.",
+            })
+
+        by_concept = {c["id"]: sum(1 for it in loaded if it["c"] == c["id"]) for c in CONCEPTS}
+        report = ", ".join(f"{k} {v}건" for k, v in sorted(skipped.items(), key=lambda kv: -kv[1]))
+        print(f"[INFO] CSV {len(df)}행 중 사용 가능 {len(loaded)}문항 / 개념별 {by_concept}")
+        if skipped:
+            print(f"[INFO] 제외: {report}")
+
+        if len(loaded) < 10:
+            raise ValueError(f"유효 객관식 문항이 10개 미만입니다 ({len(loaded)}개).")
+        short = [NAME[k] for k, n in by_concept.items() if n < MIN_PER_CONCEPT]
+        if short:
+            raise ValueError(f"개념별 문항이 {MIN_PER_CONCEPT}개 미만인 개념이 있습니다: {', '.join(short)} "
+                             f"(skill 컬럼이 비어 있어 키워드로 추정 중입니다)")
+
+        DIAG = _pick_diag(loaded)
+        POOL = loaded
+        BANK_SOURCE = "csv"
+        print(f"[INFO] {csv_path.name} 로드 완료 (추천 풀 {len(POOL)}문항, 진단 {len(DIAG)}문항)")
+
+    except Exception as e:
+        use_fallback()
+        print(f"[WARN] 문제은행 CSV 로드 실패({e}). 폴백 문항으로 실행합니다.")
+
+
+# ───────── 학습 모델 로드 (DKT / BKT)_1115추가(서진)>삭제 금지!! ─────────
+# 폴더 구조 (back 폴더 기준. models/ → model/ → back/ 순서로 먼저 발견되는 파일을 사용)
+#   back/dkt.py                  DKT 클래스
+#   back/models/dkt_model.pth    DKT 가중치
+#   back/models/item2idx.json    {"문항id": 인덱스}  (item2idx.csv 도 가능)
+#   back/models/bkt_model.pkl    pyBKT 모델 (또는 스킬별 파라미터 사전)
+# 모델이 없거나 로드에 실패해도 서버는 멈추지 않고, 위쪽의 가벼운 계산식으로 동작해요.
+BASE = Path(__file__).resolve().parent
+START_TOKEN = 2  # answer_emb 의 '이전 답 없음' 값 (학습 때 쓴 값과 같아야 함)
+
+torch = None  # load_dkt() 에서 import 성공하면 채워짐 (torch 가 없어도 서버는 켜지도록 지연 import)
+DKT = None
+MODEL, LOAD_ERROR, DKT_INFO = None, "", {}
+ITEM2IDX, MAP_ERROR, MAP_SRC = {}, "", ""
+_bkt_obj, BKT_PARAMS, BKT_ERROR, BKT_INFO = None, {}, "", {}
+
+
+def find_file(*names):
+    for d in (BASE / "models", BASE / "model", BASE):
+        for name in names:
+            if (d / name).is_file():
+                return d / name
+    return None
+
+
+def find_map_in(obj):
+    """체크포인트 안에 문항 id 매핑이 들어 있으면 꺼낸다."""
+    if not isinstance(obj, dict):
+        return None
+    for k, v in obj.items():
+        if isinstance(k, str) and isinstance(v, dict) and v and any(
+                t in k.lower() for t in ("item2idx", "item_map", "item_to_idx", "problem2idx", "id2idx", "item_dict")):
+            return v
+    for v in obj.values():
+        r = find_map_in(v)
+        if r:
+            return r
+    return None
+
+
+# ── DKT ──
+def _load_item_map(ckpt):
+    """문항 id → 인덱스 매핑 (모델과 별도로 로드)"""
+    global ITEM2IDX, MAP_ERROR, MAP_SRC
+    ITEM2IDX, MAP_ERROR, MAP_SRC = {}, "", ""
+    try:
+        path = find_file("item2idx.json", "item2idx.csv")
+        if path is not None and path.suffix == ".json":
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            MAP_SRC = path.name
+        elif path is not None:  # csv: 앞 두 열 = (문항 id, 인덱스). 헤더가 있어도 숫자가 아닌 행은 건너뜀
+            df = pd.read_csv(path, header=None, dtype=str)
+            if df.shape[1] < 2:
+                raise ValueError(f"{path.name} 에 열이 2개 이상 있어야 해요 (문항 id, 인덱스)")
+            raw = {str(k).strip(): v for k, v in zip(df.iloc[:, 0], df.iloc[:, 1])
+                   if str(v).strip().lstrip("-").isdigit()}
+            MAP_SRC = path.name
+        else:
+            raw = find_map_in(ckpt)  # 파일이 없으면 체크포인트 안에서 찾아본다
+            MAP_SRC = "체크포인트 내부"
+            if not raw:
+                raise FileNotFoundError("models/item2idx.json(.csv) 이 없고, 체크포인트 안에서도 문항 매핑을 찾지 못했어요")
+        ITEM2IDX = {str(k): int(v) for k, v in raw.items()}
+        sample = ", ".join(f"{k}→{v}" for k, v in list(ITEM2IDX.items())[:3])
+        print(f"[DKT] ✓ 문항 매핑 {len(ITEM2IDX)}개 로드 ({MAP_SRC}) 예: {sample}")
+        if MODEL is not None and ITEM2IDX and max(ITEM2IDX.values()) >= DKT_INFO["items"]:
+            print(f"[DKT] ! 매핑의 최대 인덱스({max(ITEM2IDX.values())})가 모델 문항 수({DKT_INFO['items']})를 넘어요. "
+                  "item2idx 가 이 모델과 같은 학습에서 나온 파일인지 확인하세요.")
+    except Exception as e:
+        MAP_ERROR = f"{type(e).__name__}: {e}"
+        print(f"[DKT] ✗ 문항 매핑 로드 실패: {MAP_ERROR}")
+
+
+def load_dkt():
+    global torch, DKT, MODEL, LOAD_ERROR, DKT_INFO
+    MODEL, LOAD_ERROR, DKT_INFO = None, "", {}
+    ckpt = {}
+    try:
+        import torch as _torch
+        from dkt import DKT as _DKT
+        torch, DKT = _torch, _DKT
+
+        ckpt_path = find_file("dkt_model.pth", "dkt_model.pt")
+        if ckpt_path is None:
+            raise FileNotFoundError("models/dkt_model.pth 파일이 없어요")
+
+        # 직접 학습·저장한 파일만 weights_only=False 로 불러올 것 (출처를 모르는 파일에는 쓰지 말 것)
+        ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+        if isinstance(ckpt, dict):
+            print("[DKT] 체크포인트 키:", list(ckpt.keys())[:15])
+            for k in ("model_config", "train_config", "best_val_auc", "epoch"):
+                if k in ckpt:
+                    print(f"[DKT] {k} =", str(ckpt[k])[:600])
+            sd = next((ckpt[k] for k in ("model_state_dict", "state_dict", "model") if k in ckpt), ckpt)
+        else:
+            sd = ckpt
+        if isinstance(sd, torch.nn.Module):  # 모델 전체를 저장한 경우
+            sd = sd.state_dict()
+
+        # 하이퍼파라미터는 가중치 모양에서 자동 추론 (직접 맞출 필요 없음)
+        num_items, emb_dim = sd["item_emb.weight"].shape
+        hidden_dim = sd["gru.weight_hh_l0"].shape[1]
+        num_layer = len([k for k in sd if k.startswith("gru.weight_ih_l") and "reverse" not in k])
+        n_ans = sd["answer_emb.weight"].shape[0]
+
+        model = DKT(num_items, emb_dim, hidden_dim, num_layer)
+        model.load_state_dict(sd)
+        model.eval()
+        MODEL = model
+        DKT_INFO = {"file": ckpt_path.name, "items": int(num_items), "emb": int(emb_dim),
+                    "hidden": int(hidden_dim), "layers": int(num_layer), "answer_tokens": int(n_ans)}
+        print(f"[DKT] ✓ 모델 로드 완료 ({ckpt_path.name}): items={num_items}, emb={emb_dim}, "
+              f"hidden={hidden_dim}, layers={num_layer}")
+        if START_TOKEN >= n_ans:
+            print(f"[DKT] ! START_TOKEN({START_TOKEN})이 answer_emb 크기({n_ans})를 벗어나요. 학습 때 쓴 값으로 바꿔 주세요.")
+    except Exception as e:
+        LOAD_ERROR = f"{type(e).__name__}: {e}"
+        print(f"[DKT] ✗ 모델 로드 실패 → 가벼운 계산식으로 대체: {LOAD_ERROR}")
+    _load_item_map(ckpt)
+
+
+# ── BKT ──
+# 어떤 형태로 저장했든 개념(skill)별 파라미터 {L0, T, G, S, F} 로 정리해서 쓴다.
+#   L0=초기 지식, T=학습, G=추측, S=실수, F=망각(없으면 0)
+DEFAULT_BKT = {"L0": .30, "T": .15, "G": .22, "S": .10, "F": 0.0}
+_ALIAS = {"L0": ("l0", "prior", "p_init", "pl0", "init", "p_l0"),
+          "T": ("t", "learn", "learns", "p_transit", "transit", "pt", "p_t"),
+          "G": ("g", "guess", "guesses", "p_guess", "pg"),
+          "S": ("s", "slip", "slips", "p_slip", "ps"),
+          "F": ("f", "forget", "forgets", "p_forget")}
+
+
+def _norm_params(d):
+    """{'prior':..,'learns':..} 같은 사전 → {'L0','T','G','S','F'}. 필수값(L0,T,G,S)이 없으면 None."""
+    low = {str(k).lower(): v for k, v in d.items()}
+    out = dict(DEFAULT_BKT)
+    found = 0
+    for key, names in _ALIAS.items():
+        for n in names:
+            if n in low and isinstance(low[n], (int, float)):
+                out[key] = float(low[n])
+                found += key != "F"
+                break
+    return out if found == 4 else None
+
+
+def extract_bkt_params(obj):
+    # (a) pyBKT Model 객체: params() → (skill, param, class, value)
+    if hasattr(obj, "params") and callable(obj.params):
+        df = obj.params().reset_index()
+        cols = {str(c).lower(): c for c in df.columns}
+        key_of = {"prior": "L0", "learns": "T", "guesses": "G", "slips": "S", "forgets": "F"}
+        out = {}
+        for _, r in df.iterrows():
+            k = key_of.get(str(r[cols["param"]]).lower())
+            if k:
+                out.setdefault(str(r[cols["skill"]]), dict(DEFAULT_BKT))[k] = float(r[cols["value"]])
+        if out:
+            return out
+    # (b) 사전: {skill: {prior:..,...}} 또는 한 겹 감싼 형태 {'params': {skill: {...}}}
+    if isinstance(obj, dict):
+        out = {}
+        for sk, v in obj.items():
+            if isinstance(v, dict):
+                p = _norm_params(v)
+                if p:
+                    out[str(sk)] = p
+        if out:
+            return out
+        for v in obj.values():
+            if isinstance(v, dict):
+                r = extract_bkt_params(v)
+                if r:
+                    return r
+    # (c) 표(DataFrame): skill 열 + 파라미터 열
+    if hasattr(obj, "columns") and hasattr(obj, "iterrows"):
+        cols = {str(c).lower(): c for c in obj.columns}
+        sk_col = next((cols[c] for c in ("skill", "skill_id", "skill_name", "concept") if c in cols), None)
+        if sk_col is not None:
+            out = {}
+            for _, r in obj.iterrows():
+                p = _norm_params({str(c): r[c] for c in obj.columns})
+                if p:
+                    out[str(r[sk_col])] = p
+            if out:
+                return out
+    return {}
+
+
+def bkt_final_mastery(seq, p):
+    """한 개념의 정오답(0/1) 시퀀스 → 최종 숙달 확률"""
+    L = p["L0"]
+    for c in seq:
+        if c:
+            post = L * (1 - p["S"]) / (L * (1 - p["S"]) + (1 - L) * p["G"])
+        else:
+            post = L * p["S"] / (L * p["S"] + (1 - L) * (1 - p["G"]))
+        L = post * (1 - p["F"]) + (1 - post) * p["T"]
+    return L
+
+
+def load_bkt():
+    global _bkt_obj, BKT_PARAMS, BKT_ERROR, BKT_INFO
+    _bkt_obj, BKT_PARAMS, BKT_ERROR, BKT_INFO = None, {}, "", {}
+    try:
+        path = find_file("bkt_model.pkl")
+        if path is None:
+            raise FileNotFoundError("models/bkt_model.pkl 파일이 없어요")
+        with open(path, "rb") as f:
+            obj = pickle.load(f)  # 직접 만든 파일만 불러올 것 (pyBKT 모델이면 pyBKT 설치 필요)
+        print(f"[BKT] 불러온 객체 타입: {type(obj).__module__}.{type(obj).__name__}")
+        if isinstance(obj, dict):
+            print("[BKT] 최상위 키(앞 10개):", list(obj.keys())[:10])
+        params = {}
+        try:  # 파라미터 추출은 '검산용'이라 실패해도 서버는 계속 동작
+            params = extract_bkt_params(obj)
+        except Exception as ex:
+            print("[BKT] 파라미터 추출 건너뜀:", ex)
+        if not params and not hasattr(obj, "predict"):
+            raise ValueError("pyBKT Model(predict 메서드)도, 파라미터 사전도 아니에요. 위에 찍힌 타입·키를 확인하세요.")
+        _bkt_obj, BKT_PARAMS = obj, params
+        n_fit = len(getattr(obj, "fit_model", {}) or {})
+        BKT_INFO = {"file": path.name, "fit_skills": n_fit, "param_skills": len(params),
+                    "pybkt": hasattr(obj, "predict")}
+        print(f"[BKT] ✓ 모델 로드 완료 ({path.name}): 학습된 개념 수(fit_model)={n_fit}, 추출한 파라미터={len(params)}개")
+    except Exception as e:
+        BKT_ERROR = f"{type(e).__name__}: {e}"
+        print(f"[BKT] ✗ 모델 로드 실패 → 가벼운 계산식으로 대체: {BKT_ERROR}")
+
+
+def print_status():
+    """서버 시작 때 한 번, 무엇이 실제로 로드됐는지 요약"""
+    def mark(ok):
+        return "✓" if ok else "✗"
+
+    bank = "CSV 문제은행" if BANK_SOURCE == "csv" else "목업(하드코딩) 문항"
+    print("=" * 56)
+    print(" ZPD 내비 시작 상태")
+    print(f"  {mark(BANK_SOURCE == 'csv')} 문제은행 : {bank} (진단 {len(DIAG)}문항 / 추천 풀 {len(POOL)}문항)")
+    print(f"  {mark(MODEL is not None)} DKT 모델 : "
+          + (f"로드됨 ({DKT_INFO.get('file')})" if MODEL is not None else f"사용 안 함 ({LOAD_ERROR})"))
+    print(f"  {mark(bool(ITEM2IDX))} 문항 매핑 : "
+          + (f"{len(ITEM2IDX)}개 ({MAP_SRC})" if ITEM2IDX else f"없음 ({MAP_ERROR})"))
+    print(f"  {mark(_bkt_obj is not None)} BKT 모델 : "
+          + (f"로드됨 ({BKT_INFO.get('file')}, 개념 {max(BKT_INFO.get('fit_skills', 0), BKT_INFO.get('param_skills', 0))}개)"
+             if _bkt_obj is not None
+             else f"사용 안 함 ({BKT_ERROR})"))
+    print("  ※ /api/analyze 의 숙달도·추천 계산은 아직 가벼운 계산식입니다 (로드한 모델은")
+    print("    /api/bkt/diagnose, /api/dkt/predict 로 호출 가능. 연결은 문항 id·개념 이름 대응 후 진행)")
+    print("=" * 56)
+
+
+@app.on_event("startup")
+def on_startup():
+    load_problem_bank()
+    load_dkt()
+    load_bkt()
+    print_status()
+
 
 # ───────── 1단계 BKT ─────────
 def sig(x):
@@ -122,7 +769,7 @@ def run_dkt(trace, mastery):
     hid = {c["id"]: 0.0 for c in CONCEPTS}
     for c, r, prior, mast in trace:
         p_prev = sig(1.2 * hid[c] + .8 * lgt(p_bkt(prior)))
-        z = .30 + .40 * abs(r - p_prev)                      # 예측이 빗나갈수록 많이 갱신
+        z = .30 + .40 * abs(r - p_prev)  # 예측이 빗나갈수록 많이 갱신
         cand = math.tanh(.8 * (2 * r - 1) + .25 * lgt(mast))  # 정오답 + BKT 숙달 확률
         old = hid[c]
         hid[c] = (1 - z) * old + z * cand
@@ -201,6 +848,104 @@ def post_analyze(body: AnalyzeIn):
             raise HTTPException(422, "보기 번호가 올바르지 않아요.")
         resp.append((q["c"], int(got[q["id"]] == q["a"])))
     return analyze(resp)
+
+
+# ───────── 학습 모델 직접 호출 API (로드 확인·검증용) ─────────
+class Resp(BaseModel):
+    question_id: str
+    concept: str = ""
+    correct: int  # 1 정답, 0 오답
+
+
+class Cand(BaseModel):
+    question_id: str
+    concept: str = ""
+    difficulty: float = 0.6
+
+
+class DktReq(BaseModel):
+    responses: list[Resp]  # 진단 응답(푼 순서대로)
+    candidates: list[Cand]  # 정답 확률을 예측할 후보 문항
+
+
+class BktReq(BaseModel):
+    responses: list[Resp]  # 진단 응답(푼 순서대로)
+
+
+@app.get("/api/health")
+@app.get("/api/dkt/health")
+def health():
+    return {
+        "question_bank": BANK_SOURCE, "diagnosis_count": len(DIAG), "pool_count": len(POOL),
+        "model_loaded": MODEL is not None, "model_error": LOAD_ERROR, "dkt": DKT_INFO,
+        "mapped_items": len(ITEM2IDX), "map_error": MAP_ERROR,
+        "bkt_loaded": _bkt_obj is not None, "bkt_skills": len(BKT_PARAMS), "bkt_error": BKT_ERROR,
+    }
+
+
+@app.post("/api/bkt/diagnose")
+def bkt_diagnose(req: BktReq):
+    """개념별 응답 시퀀스 → 숙달도. pyBKT 모델이면 predict, 아니면 추출한 파라미터로 직접 계산"""
+    if _bkt_obj is None:
+        raise HTTPException(503, f"BKT 모델을 불러오지 못했어요: {BKT_ERROR}")
+
+    seqs = {}
+    for r in req.responses:  # 개념별로 푼 순서 유지
+        seqs.setdefault(str(r.concept), []).append(1 if r.correct else 0)
+
+    use_pybkt = hasattr(_bkt_obj, "predict")
+    fit_skills = {str(k) for k in (getattr(_bkt_obj, "fit_model", None) or {}).keys()} if use_pybkt else set()
+    known = [c for c in seqs if c in fit_skills]  # 학습 때 본 개념만 pyBKT 에 넣을 수 있음
+
+    mastery, trained = {}, {}
+    if known:
+        rows = [{"user_id": "demo", "skill_name": c, "correct": a, "order_id": i}
+                for c in known for i, a in enumerate(seqs[c])]
+        pred = _bkt_obj.predict(data=pd.DataFrame(rows))
+        last = pred.groupby("skill_name")["state_predictions"].last()
+        for c in known:
+            mastery[c] = round(float(last[c]), 4)
+            trained[c] = True
+    for c, seq in seqs.items():  # pyBKT 에 없는 개념은 추출한 파라미터(없으면 기본값)로 계산
+        if c not in mastery:
+            p = BKT_PARAMS.get(c)
+            mastery[c] = round(bkt_final_mastery(seq, p or DEFAULT_BKT), 4)
+            trained[c] = p is not None
+
+    # 검산용: 추출한 파라미터로 직접 계산한 값 (pyBKT 값과 비교해 보세요)
+    check = {c: round(bkt_final_mastery(seq, BKT_PARAMS[c]), 4) for c, seq in seqs.items() if c in BKT_PARAMS}
+    return {"mastery": mastery, "trained": trained, "check": check}
+
+
+@app.post("/api/dkt/predict")
+def dkt_predict(req: DktReq):
+    if MODEL is None:
+        raise HTTPException(503, f"DKT 모델을 불러오지 못했어요: {LOAD_ERROR}")
+    if not ITEM2IDX:
+        raise HTTPException(503, f"문항 id 매핑이 없어요: {MAP_ERROR}")
+
+    # 문항id → 모델 인덱스. 매핑에 없는 문항은 건너뜀
+    hist = [(ITEM2IDX[r.question_id], r.correct) for r in req.responses if r.question_id in ITEM2IDX]
+    cands = [c for c in req.candidates if c.question_id in ITEM2IDX]
+    if not hist or not cands:
+        return {"predictions": [], "note": "매핑에 없는 문항이라 예측하지 못했어요 (진단 문항 또는 후보 문항의 id가 item2idx에 없음)"}
+
+    items_h = [i for i, _ in hist]
+    ans_h = [a for _, a in hist]
+    n = len(cands)
+
+    # 후보 문항마다 [진단 문항들..., 후보 문항] 시퀀스를 만들어 한 번에(배치) 추론
+    # 입력 답안은 한 칸 밀어서 [START, a1, ..., aN] → 마지막 출력 = 후보 문항을 맞힐 확률
+    items = torch.tensor([items_h + [ITEM2IDX[c.question_id]] for c in cands], dtype=torch.long)
+    answers = torch.tensor([[START_TOKEN] + ans_h] * n, dtype=torch.long)
+
+    with torch.no_grad():
+        logits = MODEL(items, answers)  # (n, 시퀀스 길이)
+        probs = torch.sigmoid(logits[:, -1]).tolist()
+
+    return {"predictions": [
+        {"question_id": c.question_id, "probability": round(p, 4)} for c, p in zip(cands, probs)
+    ]}
 
 
 # 프론트도 서버 주소(http://127.0.0.1:8000)에서 바로 열고 싶을 때 (Live Server 안 써도 됨)

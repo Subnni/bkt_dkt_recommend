@@ -8,7 +8,7 @@
    문항 형태: {id, c, q, o:[4개], a:0~3, p0:0~1, ex}                         */
 
 /* ───────── 설정 ───────── */
-const CSV_URL    = '../data/sample/problem_bank - problem_bank.csv';
+const CSV_URL    = '../data/sample/problembank_kr.csv';
 const N_DIAG     = 10;     // 진단 문항 수
 const N_CONCEPTS = 5;      // 진단에 쓸 개념(skill) 수 → 개념당 약 2문항
 const ESCAPE_HTML = true;  // 지문/보기에 < > 가 있어도 깨지지 않게 변환 (CSV에 HTML 태그를 직접 쓴다면 false)
@@ -16,9 +16,9 @@ const ESCAPE_HTML = true;  // 지문/보기에 < > 가 있어도 깨지지 않�
 // CSV 열 이름 후보 (공백·_·대소문자 무시, 앞쪽 이름이 우선). 다르면 여기에 추가.
 const COLS = {
   type:    ['answertypes','answertype','문항유형'],
-  body:    ['problembody','지문','문제'],
-  options: ['multiplechoiceoptions','choices','options','보기'],
-  answer:  ['multiplechoiceanswers','multiplechoiceanswer','answer','정답'],
+  body:    ['problembodyKR','지문','문제'],
+  options: ['MCO_KR','multiplechoiceoptions','choices','options','보기'],
+  answer:  ['MCA_KR','multiplechoiceanswers','multiplechoiceanswer','answer','정답'],
   id:      ['problemid','id','문항id'],
   skill:   ['skill','concept','개념'],
   skillName:['skillname','conceptname','개념명'],
@@ -95,9 +95,9 @@ function loadQuestionBank(text){
 
   const miss = [];
   if (ix.type < 0) miss.push('Answer Types');
-  if (ix.body < 0) miss.push('Problem Body');
-  if (ix.options < 0) miss.push('Multiple Choice Options');
-  if (ix.answer < 0) miss.push('Multiple Choice Answers');
+  if (ix.body < 0) miss.push('ProblemBody KR');
+  if (ix.options < 0) miss.push('MCO_KR');
+  if (ix.answer < 0) miss.push('MCA_KR');
   if (miss.length) throw new Error('다음 열을 찾지 못했어요: ' + miss.join(', ') + '\n현재 CSV 열: ' + rows[0].join(' | '));
 
   // 1) 객관식만, 보기 4개·정답이 정상인 행만
