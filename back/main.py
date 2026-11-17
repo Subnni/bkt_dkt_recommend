@@ -1,35 +1,4 @@
-"""ZPD 내비 서버
-
-실행 (back 폴더에서):
-    pip install fastapi uvicorn pandas
-    uvicorn main:app --reload --port 8000
-
-API
-    GET  /api/diagnosis   진단 문항 10개 (정답은 안 보냄)
-    POST /api/analyze     내 답 → 개념별 숙달도 + 추천 문항 5개
-
-※ analyze() 안의 run_bkt / run_dkt / predict 가 지금은 가벼운 계산식이에요.
-    학습시킨 pyBKT·PyTorch DKT 로 바꾸려면 그 세 함수만 교체하면 돼요.
-    (반환 모양만 지키면 프론트는 손대지 않아도 돼요)
-"""
-"""ZPD 내비 서버
-
-실행 (back 폴더에서):
-    pip install fastapi uvicorn pandas
-    uvicorn main:app --reload --port 8000
-
-API
-    GET  /api/diagnosis   진단 문항 10개 (정답은 안 보냄)
-    POST /api/analyze     내 답 → 개념별 숙달도 + 추천 문항 5개
-    GET  /api/health      문제은행·DKT·BKT 로드 상태
-    POST /api/bkt/diagnose, /api/dkt/predict   로드한 학습 모델 직접 호출(검증용)
-
-모델 파일 (back/models/): dkt_model.pth, item2idx.json(.csv), bkt_model.pkl  + back/dkt.py
-
-※ analyze() 안의 run_bkt / run_dkt / predict 가 지금은 가벼운 계산식이에요.
-    학습시킨 pyBKT·PyTorch DKT 로 바꾸려면 그 세 함수만 교체하면 돼요.
-    (반환 모양만 지키면 프론트는 손대지 않아도 돼요)
-"""
+"""ZPD 서버: 학습 BKT/DKT 우선 분석, 단계별 명시적 개발용 폴백. 실행: uvicorn main:app --reload --port 8000"""
 import ast
 import html
 import json
@@ -471,7 +440,8 @@ def load_problem_bank():
 #   back/models/bkt_model.pkl    pyBKT 모델 (또는 스킬별 파라미터 사전)
 # 모델이 없거나 로드에 실패해도 서버는 멈추지 않고, 위쪽의 가벼운 계산식으로 동작해요.
 BASE = Path(__file__).resolve().parent
-START_TOKEN = 2  # answer_emb 의 '이전 답 없음' 값 (학습 때 쓴 값과 같아야 함)
+# 2_dkt_learning.py 기준: padding=0, 오답=1, 정답=2.
+# 시작 토큰은 사용하지 않으며 첫 문항은 입력에서 제외한다.
 
 torch = None  # load_dkt() 에서 import 성공하면 채워짐 (torch 가 없어도 서버는 켜지도록 지연 import)
 DKT = None
@@ -576,8 +546,7 @@ def load_dkt():
                     "hidden": int(hidden_dim), "layers": int(num_layer), "answer_tokens": int(n_ans)}
         print(f"[DKT] ✓ 모델 로드 완료 ({ckpt_path.name}): items={num_items}, emb={emb_dim}, "
               f"hidden={hidden_dim}, layers={num_layer}")
-        if START_TOKEN >= n_ans:
-            print(f"[DKT] ! START_TOKEN({START_TOKEN})이 answer_emb 크기({n_ans})를 벗어나요. 학습 때 쓴 값으로 바꿔 주세요.")
+
     except Exception as e:
         LOAD_ERROR = f"{type(e).__name__}: {e}"
         print(f"[DKT] ✗ 모델 로드 실패 → 가벼운 계산식으로 대체: {LOAD_ERROR}")
@@ -710,8 +679,7 @@ def print_status():
           + (f"로드됨 ({BKT_INFO.get('file')}, 개념 {max(BKT_INFO.get('fit_skills', 0), BKT_INFO.get('param_skills', 0))}개)"
              if _bkt_obj is not None
              else f"사용 안 함 ({BKT_ERROR})"))
-    print("  ※ /api/analyze 의 숙달도·추천 계산은 아직 가벼운 계산식입니다 (로드한 모델은")
-    print("    /api/bkt/diagnose, /api/dkt/predict 로 호출 가능. 연결은 문항 id·개념 이름 대응 후 진행)")
+    print("  ※ /api/analyze: 학습 파라미터/모델 우선, 실패 시 대체. 실제 사용 여부는 응답 meta.analysis_status 확인")
     print("=" * 56)
 
 
@@ -784,39 +752,86 @@ def predict(q, pc):  # 문항별 예상 정답률
 
 
 # ───────── 3단계 ZPD 정렬 ─────────
-def analyze(resp):
+def analyze(resp, responses=None):
+    """실제 학습 파라미터/모델 우선. 실패 및 개념 미매칭은 명시적으로 대체."""
+    responses = responses or []
     mastery, trace = run_bkt(resp)
-    pc = run_dkt(trace, mastery)
-
+    status = {"bkt": "fallback", "dkt": "fallback", "bank": BANK_SOURCE,
+              "errors": [], "bkt_concepts": {}}
+    for c in CONCEPTS:
+        cid = c["id"]
+        # 이름이 비슷하다는 이유로 임의 매핑하지 않는다.
+        key = next((k for k in (cid, c["name"]) if k in BKT_PARAMS), None)
+        seq = [r for cc, r in resp if cc == cid]
+        try:
+            if key is None:
+                raise ValueError(BKT_ERROR or "학습된 개념과 정확히 일치하는 키가 없습니다")
+            p = BKT_PARAMS[key]
+            if not all(math.isfinite(float(p[k])) and 0 <= float(p[k]) <= 1
+                       for k in ("L0", "T", "G", "S", "F")):
+                raise ValueError("BKT 파라미터 범위 오류")
+            value = bkt_final_mastery(seq, p)
+            if not math.isfinite(value):
+                raise ValueError("BKT 결과가 유한한 수가 아닙니다")
+            mastery[cid] = value
+            status["bkt_concepts"][cid] = {"source": "trained", "skill_key": key}
+        except Exception as e:
+            status["bkt_concepts"][cid] = {"source": "fallback", "reason": str(e)}
+            status["errors"].append(f"BKT {c['name']}: {e}")
+    count = sum(v["source"] == "trained" for v in status["bkt_concepts"].values())
+    status["bkt"] = "trained" if count == len(CONCEPTS) else ("partial" if count else "fallback")
     concepts = []
     for c in CONCEPTS:
         rs = [r for cc, r in resp if cc == c["id"]]
-        concepts.append({
-            "id": c["id"], "name": c["name"], "note": c["note"],
-            "mastery": mastery[c["id"]], "weak": mastery[c["id"]] < WEAK,
-            "right": sum(rs), "total": len(rs),
-        })
-
+        source = status["bkt_concepts"][c["id"]]["source"]
+        concepts.append({**c, "mastery": mastery[c["id"]],
+                         "weak": mastery[c["id"]] < WEAK,
+                         "right": sum(rs), "total": len(rs), "source": source})
+    target = min(CONCEPTS, key=lambda c: mastery[c["id"]])["id"]
+    # 현재 제출된 문항 제외. 이전 세션 이력 제외는 DB 연동 필요.
+    seen = {str(r.question_id) for r in responses}
+    candidates = [q for q in POOL if q["c"] == target and str(q["id"]) not in seen]
+    if not candidates:
+        status["errors"].append("최저 숙달 개념에 미풀이 후보가 없습니다.")
+    predictions = {}
+    if candidates:
+        try:
+            if BANK_SOURCE != "csv":
+                raise ValueError("목업 문제은행에서는 학습 DKT를 사용하지 않습니다.")
+            config = load_dkt_input_config()
+            # 일부 이력이나 후보를 조용히 누락하지 않는다.
+            ids = [str(r.question_id) for r in responses] + [str(q["id"]) for q in candidates]
+            missing = [qid for qid in ids if qid not in ITEM2IDX]
+            if missing:
+                raise ValueError(f"item2idx 미등록 ID {len(missing)}개 (예: {missing[:5]})")
+            result = dkt_predict(DktReq(responses=responses, candidates=[
+                Cand(question_id=str(q["id"]), concept=q["c"], difficulty=q["p0"])
+                for q in candidates]))
+            predictions = {str(x["question_id"]): float(x["probability"])
+                           for x in result["predictions"]}
+            if len(predictions) != len(candidates) or any(
+                    not math.isfinite(p) or not 0 <= p <= 1 for p in predictions.values()):
+                raise ValueError("DKT 예측 개수 또는 확률이 올바르지 않습니다.")
+            status["dkt"] = "trained"
+        except Exception as e:
+            predictions = {}
+            detail = e.detail if isinstance(e, HTTPException) else str(e)
+            status["errors"].append(f"DKT: {detail}")
+    # 대체값은 학습 DKT가 아닌 기존 개발용 수식.
+    pc = run_dkt(trace, mastery)
     ranked = []
-    for q in POOL:
-        p = predict(q, pc)
-        ranked.append((abs(p - ZPD), mastery[q["c"]], p, q))
-    ranked.sort(key=lambda t: (t[0], t[1]))  # ZPD에 가까운 순, 같으면 숙달도 낮은 개념 먼저
-
-    recommended = [{
-        "id": q["id"], "concept": q["c"], "concept_name": NAME[q["c"]],
-        "question": q["q"], "options": q["o"], "answer": q["a"], "explanation": q["ex"],
-        "p": p, "delta": delta,
-    } for delta, _, p, q in ranked[:5]]
-
-    return {
-        "total": len(resp),
-        "correct": sum(r for _, r in resp),
-        "concepts": concepts,
-        "candidate_count": len(POOL),
-        "recommended": recommended,
-        "meta": {"zpd": ZPD, "weak": WEAK, "bkt": BKT},
-    }
+    for q in candidates:
+        p = predictions[str(q["id"])] if predictions else predict(q, pc)
+        ranked.append((abs(p - ZPD), str(q["id"]), p, q))
+    ranked.sort(key=lambda t: (t[0], t[1]))
+    recommended = [{"id": q["id"], "concept": q["c"], "concept_name": NAME[q["c"]],
+                    "question": q["q"], "options": q["o"], "answer": q["a"],
+                    "explanation": q["ex"], "p": p, "delta": delta,
+                    "source": status["dkt"]} for delta, _, p, q in ranked[:5]]
+    return {"total": len(resp), "correct": sum(r for _, r in resp),
+            "concepts": concepts, "candidate_count": len(candidates), "recommended": recommended,
+            "meta": {"zpd": ZPD, "weak": WEAK, "bkt": BKT,
+                     "target_concept": target, "analysis_status": status}}
 
 
 # ───────── API ─────────
@@ -839,6 +854,9 @@ def get_diagnosis():
 
 @app.post("/api/analyze")
 def post_analyze(body: AnalyzeIn):
+    ids = [a.id for a in body.answers]
+    if len(ids) != len(set(ids)) or set(ids) != {str(q["id"]) for q in DIAG}:
+        raise HTTPException(422, "진단 문항 ID가 다르거나 중복되었습니다. 진단을 다시 시작해 주세요.")
     got = {a.id: a.choice for a in body.answers}
     resp = []
     for q in DIAG:
@@ -847,7 +865,9 @@ def post_analyze(body: AnalyzeIn):
         if got[q["id"]] not in range(len(q["o"])):
             raise HTTPException(422, "보기 번호가 올바르지 않아요.")
         resp.append((q["c"], int(got[q["id"]] == q["a"])))
-    return analyze(resp)
+    responses = [Resp(question_id=str(q["id"]), concept=q["c"],
+                      correct=int(got[q["id"]] == q["a"])) for q in DIAG]
+    return analyze(resp, responses)
 
 
 # ───────── 학습 모델 직접 호출 API (로드 확인·검증용) ─────────
@@ -917,6 +937,18 @@ def bkt_diagnose(req: BktReq):
     return {"mastery": mastery, "trained": trained, "check": check}
 
 
+def load_dkt_input_config():
+    """제공된 2_dkt_learning.py와 dkt.py의 입력/출력 규약.
+    가중치도 반드시 동일 전처리 및 모델 구조로 학습된 것이어야 함.
+    """
+    if MODEL is None:
+        raise ValueError(f"DKT 모델 로드 실패: {LOAD_ERROR}")
+    if DKT_INFO.get("answer_tokens") != 3:
+        raise ValueError("제공된 학습 코드와 정오답 임베딩 크기가 다릅니다 (기대: 3)")
+    return {"incorrect_token": 1, "correct_token": 2, "output": "logits",
+            "layout": "current_item_previous_answer_skip_first"}
+
+
 @app.post("/api/dkt/predict")
 def dkt_predict(req: DktReq):
     if MODEL is None:
@@ -924,24 +956,42 @@ def dkt_predict(req: DktReq):
     if not ITEM2IDX:
         raise HTTPException(503, f"문항 id 매핑이 없어요: {MAP_ERROR}")
 
-    # 문항id → 모델 인덱스. 매핑에 없는 문항은 건너뜀
+    try:
+        config = load_dkt_input_config()
+    except Exception as e:
+        raise HTTPException(503, str(e))
+    for r in req.responses:
+        if r.correct not in (0, 1):
+            raise HTTPException(422, "correct는 0 또는 1이어야 합니다")
+    all_ids = [r.question_id for r in req.responses] + [c.question_id for c in req.candidates]
+    invalid = [qid for qid in all_ids if qid not in ITEM2IDX or
+               not 0 <= ITEM2IDX[qid] < DKT_INFO["items"]]
+    if invalid:
+        raise HTTPException(422, f"DKT 매핑 누락 또는 인덱스 범위 오류: {invalid[:5]}")
+    # 문항 ID를 검증한 뒤 추론
     hist = [(ITEM2IDX[r.question_id], r.correct) for r in req.responses if r.question_id in ITEM2IDX]
     cands = [c for c in req.candidates if c.question_id in ITEM2IDX]
     if not hist or not cands:
         return {"predictions": [], "note": "매핑에 없는 문항이라 예측하지 못했어요 (진단 문항 또는 후보 문항의 id가 item2idx에 없음)"}
 
     items_h = [i for i, _ in hist]
-    ans_h = [a for _, a in hist]
+    ans_h = [config["correct_token"] if a else config["incorrect_token"] for _, a in hist]
     n = len(cands)
 
-    # 후보 문항마다 [진단 문항들..., 후보 문항] 시퀀스를 만들어 한 번에(배치) 추론
-    # 입력 답안은 한 칸 밀어서 [START, a1, ..., aN] → 마지막 출력 = 후보 문항을 맞힐 확률
-    items = torch.tensor([items_h + [ITEM2IDX[c.question_id]] for c in cands], dtype=torch.long)
-    answers = torch.tensor([[START_TOKEN] + ans_h] * n, dtype=torch.long)
+    # 학습 make_dkt_io: (item[i], answer[i-1]+1), i=1부터 시작.
+    # 이력 q1...qN과 후보 q* -> 문항 q2...qN,q* / 답 a1+1...aN+1.
+    # q1은 모델 문항 입력에서 제외되지만 a1은 첫 입력의 이전 정오답으로 사용됨.
+    items = torch.tensor([items_h[1:] + [ITEM2IDX[c.question_id]] for c in cands], dtype=torch.long)
+    answers = torch.tensor([ans_h] * n, dtype=torch.long)
 
     with torch.no_grad():
         logits = MODEL(items, answers)  # (n, 시퀀스 길이)
-        probs = torch.sigmoid(logits[:, -1]).tolist()
+        if logits.ndim != 2 or logits.shape != items.shape:
+            raise HTTPException(503, "DKT 출력 모양이 기대한 (batch, sequence)와 다릅니다")
+        last = logits[:, -1]
+        probs = (torch.sigmoid(last) if config["output"] == "logits" else last).tolist()
+        if any(not math.isfinite(p) or not 0 <= p <= 1 for p in probs):
+            raise HTTPException(503, "DKT 출력 확률이 올바르지 않습니다")
 
     return {"predictions": [
         {"question_id": c.question_id, "probability": round(p, 4)} for c, p in zip(cands, probs)
