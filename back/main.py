@@ -28,29 +28,29 @@ app.add_middleware(
 ZPD, WEAK = 0.7, 0.6
 BKT = {"L0": .30, "T": .15, "G": .22, "S": .10}  # 초기 지식, 학습, 추측, 실수
 
-CONCEPTS = [
+CONCEPTS = [  # 중학교 2학년 1학기 단원 순서
+    {"id": "rat", "name": "유리수와 순환소수", "note": "유한소수가 되는 조건(기약분수의 분모의 소인수가 2나 5뿐)과 순환소수를 분수로 바꾸는 방법을 점검해 보세요."},
     {"id": "expr", "name": "식의 계산", "note": "지수법칙과 분배법칙을 먼저 복습해 보세요."},
-    {"id": "eq", "name": "일차방정식", "note": "이항과 분모 없애기(양변에 최소공배수 곱하기)를 점검해 보세요."},
+    {"id": "ineq", "name": "일차부등식", "note": "양변에 음수를 곱하거나 나누면 부등호 방향이 바뀌는 성질을 점검해 보세요."},
     {"id": "sys", "name": "연립방정식", "note": "가감법과 대입법으로 한 문자를 없애는 과정을 점검해 보세요."},
     {"id": "func", "name": "일차함수", "note": "기울기와 절편의 뜻, 두 점을 지나는 직선의 식을 점검해 보세요."},
-    {"id": "tri", "name": "삼각형의 성질", "note": "이등변삼각형의 성질과 외심·내심의 각도 관계를 점검해 보세요."},
 ]
 NAME = {c["id"]: c["name"] for c in CONCEPTS}
 LABEL_TO_CID = {c["name"]: c["id"] for c in CONCEPTS} | {c["id"]: c["id"] for c in CONCEPTS}
 
 # 진단 문항 (c: 개념, o: 보기, a: 정답 번호 0부터)
-# 결과 테스트용 진단평가 문항 정답 : 2, 3, 3, 1, 3, 1, 3, 2, 2, 2
+# 결과 테스트용 진단평가 문항 정답 : 3, 2, 2, 1, 2, 3, 1, 2, 2, 2
 FALLBACK_DIAG = [
-    {"id": "d1", "c": "expr", "q": "(2x²y) × (3xy²)을 간단히 하면?", "o": ["5x³y³", "6x³y³", "6x²y²", "6x³y²"], "a": 1},
-    {"id": "d2", "c": "eq", "q": "일차방정식 3x − 5 = 7의 해는?", "o": ["2", "3", "4", "5"], "a": 2},
-    {"id": "d3", "c": "sys", "q": "x + y = 5, x − y = 1일 때, x의 값은?", "o": ["1", "2", "3", "4"], "a": 2},
-    {"id": "d4", "c": "func", "q": "일차함수 y = 2x − 3의 그래프의 y절편은?", "o": ["−3", "−2", "2", "3"], "a": 0},
-    {"id": "d5", "c": "tri", "q": "이등변삼각형 ABC에서 AB = AC이고 ∠A = 40°일 때, ∠B의 크기는?", "o": ["60°", "65°", "70°", "80°"], "a": 2},
-    {"id": "d6", "c": "expr", "q": "3(x − 2) − 2(x − 5)를 간단히 하면?", "o": ["x + 4", "x − 4", "5x + 4", "x + 16"], "a": 0},
-    {"id": "d7", "c": "eq", "q": "일차방정식 (x + 1)/2 − (x − 1)/3 = 2의 해는?", "o": ["5", "6", "7", "8"], "a": 2},
-    {"id": "d8", "c": "sys", "q": "연립방정식 2x + y = 7, x + 3y = 11의 해를 x = a, y = b라 할 때, ab의 값은?", "o": ["5", "6", "8", "10"], "a": 1},
-    {"id": "d9", "c": "func", "q": "두 점 (1, 2), (3, 8)을 지나는 직선의 기울기는?", "o": ["2", "3", "4", "6"], "a": 1},
-    {"id": "d10", "c": "tri", "q": "직각삼각형의 빗변의 길이가 10일 때, 이 삼각형의 외접원의 반지름의 길이는?", "o": ["4", "5", "10", "20"], "a": 1},
+    {"id": "d1", "c": "rat", "q": "다음 분수 중 유한소수로 나타낼 수 있는 것은?", "o": ["1/3", "3/14", "7/20", "5/12"], "a": 2},
+    {"id": "d2", "c": "expr", "q": "(2x²y) × (3xy²)을 간단히 하면?", "o": ["5x³y³", "6x³y³", "6x²y²", "6x³y²"], "a": 1},
+    {"id": "d3", "c": "ineq", "q": "일차부등식 2x − 3 > 5의 해는?", "o": ["x > 1", "x > 4", "x < 4", "x > 8"], "a": 1},
+    {"id": "d4", "c": "sys", "q": "x + y = 5, x − y = 1일 때, x의 값은?", "o": ["3", "1", "2", "4"], "a": 0},
+    {"id": "d5", "c": "func", "q": "두 점 (1, 2), (3, 8)을 지나는 직선의 기울기는?", "o": ["2", "3", "4", "6"], "a": 1},
+    {"id": "d6", "c": "rat", "q": "순환소수 0.454545…를 기약분수로 나타내면?", "o": ["9/20", "45/100", "5/11", "4/9"], "a": 2},
+    {"id": "d7", "c": "expr", "q": "3(x − 2) − 2(x − 5)를 간단히 하면?", "o": ["x + 4", "x − 4", "5x + 4", "x + 16"], "a": 0},
+    {"id": "d8", "c": "ineq", "q": "일차부등식 −3x + 2 ≤ 11의 해는?", "o": ["x ≤ −3", "x ≥ −3", "x ≥ 3", "x ≤ 3"], "a": 1},
+    {"id": "d9", "c": "sys", "q": "연립방정식 2x + y = 7, x + 3y = 11의 해를 x = a, y = b라 할 때, ab의 값은?", "o": ["5", "6", "8", "10"], "a": 1},
+    {"id": "d10", "c": "func", "q": "일차함수 y = −2x + 6의 그래프의 x절편은?", "o": ["−3", "3", "6", "−6"], "a": 1},
 ]
 
 # 추천 후보 문항 (p0: 평균적인 학생이 맞힐 확률 = 문항 난이도 사전값, ex: 해설)
@@ -58,23 +58,23 @@ FALLBACK_POOL = [
     {"id": "e1", "c": "expr", "p0": .85, "q": "3a² × 2a를 간단히 하면?", "o": ["5a³", "6a³", "6a²", "5a²"], "a": 1, "ex": "3a² × 2a = (3 × 2) · a²⁺¹ = 6a³"},
     {"id": "e2", "c": "expr", "p0": .60, "q": "(−2a)³을 간단히 하면?", "o": ["−8a³", "−6a³", "6a³", "8a³"], "a": 0, "ex": "(−2a)³ = (−2)³ · a³ = −8a³"},
     {"id": "e3", "c": "expr", "p0": .35, "q": "(6x²y − 3xy²) ÷ 3xy를 계산하면?", "o": ["2x + y", "3x − y", "2x − y", "2xy − y"], "a": 2, "ex": "각 항을 3xy로 나누면 6x²y ÷ 3xy = 2x, −3xy² ÷ 3xy = −y 이므로 2x − y"},
-    {"id": "q1", "c": "eq", "p0": .85, "q": "일차방정식 2x − 3 = 9의 해는?", "o": ["3", "4", "6", "12"], "a": 2, "ex": "2x = 12 이므로 x = 6"},
-    {"id": "q2", "c": "eq", "p0": .60, "q": "일차방정식 2(x − 1) = 3x + 1의 해는?", "o": ["−3", "−1", "1", "3"], "a": 0, "ex": "2x − 2 = 3x + 1 → −x = 3 → x = −3"},
-    {"id": "q3", "c": "eq", "p0": .35, "q": "집에서 학교까지 시속 4km로 가면 시속 6km로 갈 때보다 1시간이 더 걸린다. 집에서 학교까지의 거리는?", "o": ["8km", "12km", "16km", "24km"], "a": 1, "ex": "거리를 x라 하면 x/4 − x/6 = 1. 양변에 12를 곱하면 3x − 2x = 12 이므로 x = 12"},
+    {"id": "n1", "c": "ineq", "p0": .85, "q": "일차부등식 x + 5 < 9의 해는?", "o": ["x < 4", "x > 4", "x < 14", "x > 14"], "a": 0, "ex": "양변에서 5를 빼면 x < 4"},
+    {"id": "n2", "c": "ineq", "p0": .60, "q": "일차부등식 3(x − 1) ≥ 5x + 1의 해는?", "o": ["x ≥ −2", "x ≤ −2", "x ≤ 2", "x ≥ 2"], "a": 1, "ex": "3x − 3 ≥ 5x + 1 → −2x ≥ 4. 양변을 −2로 나누면 부등호 방향이 바뀌어 x ≤ −2"},
+    {"id": "n3", "c": "ineq", "p0": .35, "q": "한 개에 800원인 사과와 한 개에 500원인 귤을 합하여 10개 사려고 한다. 전체 금액이 6500원 이하가 되게 하려면 사과는 최대 몇 개까지 살 수 있는가?", "o": ["3개", "4개", "5개", "6개"], "a": 2, "ex": "사과를 x개라 하면 800x + 500(10 − x) ≤ 6500 → 300x ≤ 1500 → x ≤ 5. 따라서 최대 5개"},
     {"id": "s1", "c": "sys", "p0": .80, "q": "x + y = 8, x − y = 2일 때, x의 값은?", "o": ["3", "4", "5", "6"], "a": 2, "ex": "두 식을 더하면 2x = 10 이므로 x = 5"},
     {"id": "s2", "c": "sys", "p0": .60, "q": "닭과 토끼가 모두 10마리 있고 다리의 수의 합이 28개일 때, 토끼는 몇 마리인가?", "o": ["3마리", "4마리", "5마리", "6마리"], "a": 1, "ex": "닭 x마리, 토끼 y마리라 하면 x + y = 10, 2x + 4y = 28. 첫 식에 2를 곱해 빼면 2y = 8 이므로 y = 4"},
     {"id": "s3", "c": "sys", "p0": .35, "q": "십의 자리 숫자와 일의 자리 숫자의 합이 9인 두 자리 자연수가 있다. 십의 자리와 일의 자리를 바꾼 수는 원래 수보다 27이 크다. 원래의 수는?", "o": ["27", "36", "45", "54"], "a": 1, "ex": "십의 자리 x, 일의 자리 y라 하면 x + y = 9, (10y + x) − (10x + y) = 27 → y − x = 3. 따라서 x = 3, y = 6 이고 원래 수는 36"},
     {"id": "f1", "c": "func", "p0": .85, "q": "일차함수 y = 3x + 2의 그래프의 기울기는?", "o": ["2", "3", "5", "6"], "a": 1, "ex": "y = ax + b 에서 기울기는 x의 계수 a 이므로 3"},
     {"id": "f2", "c": "func", "p0": .60, "q": "일차함수 y = 2x − 6의 그래프의 x절편은?", "o": ["−6", "−3", "3", "6"], "a": 2, "ex": "y = 0 을 대입하면 2x − 6 = 0 이므로 x = 3"},
     {"id": "f3", "c": "func", "p0": .30, "q": "일차함수 y = ax + b의 그래프가 점 (0, 4)를 지나고 x절편이 2일 때, a + b의 값은?", "o": ["−2", "0", "2", "6"], "a": 2, "ex": "(0, 4)를 지나므로 b = 4. (2, 0)을 대입하면 2a + 4 = 0 이므로 a = −2. 따라서 a + b = 2"},
-    {"id": "t1", "c": "tri", "p0": .85, "q": "이등변삼각형 ABC에서 꼭지각 ∠A의 크기가 100°일 때, 한 밑각의 크기는?", "o": ["30°", "40°", "50°", "80°"], "a": 1, "ex": "밑각의 크기는 (180° − 100°) ÷ 2 = 40°"},
-    {"id": "t2", "c": "tri", "p0": .55, "q": "삼각형 ABC의 외심을 O라 할 때, ∠A = 50°이면 ∠BOC의 크기는?", "o": ["50°", "80°", "100°", "130°"], "a": 2, "ex": "외심에서 중심각의 크기는 원주각의 2배이므로 ∠BOC = 2 × 50° = 100°"},
-    {"id": "t3", "c": "tri", "p0": .30, "q": "삼각형 ABC의 내심을 I라 할 때, ∠A = 60°이면 ∠BIC의 크기는?", "o": ["120°", "90°", "110°", "150°"], "a": 0, "ex": "∠BIC = 90° + ∠A/2 = 90° + 30° = 120°"},
+    {"id": "r1", "c": "rat", "p0": .85, "q": "분수 3/8을 소수로 나타내면?", "o": ["0.375", "0.38", "0.35", "0.325"], "a": 0, "ex": "3/8 = (3 × 125)/(8 × 125) = 375/1000 = 0.375"},
+    {"id": "r2", "c": "rat", "p0": .60, "q": "순환소수 0.777…을 분수로 나타내면?", "o": ["7/10", "7/9", "7/99", "70/9"], "a": 1, "ex": "x = 0.777…이라 하면 10x = 7.777… 이므로 10x − x = 7, 9x = 7 → x = 7/9"},
+    {"id": "r3", "c": "rat", "p0": .35, "q": "분수 a/84를 소수로 나타내면 유한소수가 된다. a가 될 수 있는 가장 작은 두 자리 자연수는?", "o": ["12", "14", "21", "42"], "a": 2, "ex": "84 = 2² × 3 × 7 이므로 분모의 3과 7이 약분되어야 한다. 따라서 a는 21의 배수이고, 가장 작은 두 자리 자연수는 21"},
 ]
 
 DIAG = [dict(x) for x in FALLBACK_DIAG]
 POOL = [dict(x) for x in FALLBACK_POOL]
-BANK_SOURCE = "fallback"  # 'csv' 또는 'fallback'(목업)
+BANK_SOURCE = "builtin"  # 'builtin'(내장 중2 문항), 'csv', 'fallback'(CSV 로드 실패 시 내장 문항으로 대체)
 
 
 # ───────── 문제은행 CSV 로더 ─────────
@@ -91,10 +91,11 @@ ALLOW_ENGLISH_OPTIONS = False  # True 면 한글로 못 바꾼 영문 보기도 
 CONCEPT_KEYWORDS = [  # 위에서부터 먼저 걸리는 개념으로 분류 (임시 추정용)
     ("sys", r"연립|가감법|대입법"),
     ("func", r"일차함수|기울기|절편"),
-    ("tri", r"이등변|외심|내심|삼각형"),
-    ("eq", r"^(?!.*부등식).*방정식"),  # 부등식 문항은 제외
+    ("ineq", r"부등식"),
+    ("rat", r"순환소수|유한소수|무한소수|유리수"),
     ("expr", r"지수법칙|단항식|다항식|식을 간단|식을 전개|거듭제곱"),
 ]
+USE_CSV_BANK = False  # True 면 problembank_kr*.csv 사용. 대리 문항 매핑(proxy_map.json)은 내장 25문항 기준이라 기본은 False
 MIN_PER_CONCEPT = 2  # 진단은 개념당 2문항이므로, CSV에서 문항이 이보다 적은 개념이 있으면 폴백 사용
 
 EN_TO_KR = {  # MCO_KR 이 비어 있을 때, 번역이 확실한 짧은 보기만 한글로 치환
@@ -319,6 +320,12 @@ def load_problem_bank():
         DIAG = [dict(x) for x in FALLBACK_DIAG]
         POOL = [dict(x) for x in FALLBACK_POOL]
 
+    if not USE_CSV_BANK:
+        use_fallback()
+        BANK_SOURCE = "builtin"
+        print("[INFO] 내장 중2 문항(진단 10 + 추천 후보 15)을 사용합니다. (USE_CSV_BANK = False)")
+        return
+
     csv_path = _find_csv()
     if csv_path is None:
         use_fallback()
@@ -438,7 +445,7 @@ def load_problem_bank():
 #   back/models/dkt_model.pth    DKT 가중치
 #   back/models/item2idx.json    {"문항id": 인덱스}  (item2idx.csv 도 가능)
 #   back/models/bkt_model.pkl    pyBKT 모델 (또는 스킬별 파라미터 사전)
-# 모델이 없거나 로드에 실패해도 서버는 멈추지 않고, 위쪽의 가벼운 계산식으로 동작해요.
+# 모델이 없거나 로드에 실패해도 서버는 멈추지 않고, 위쪽의 가벼운 계산식으로 동작하게 했습니다
 BASE = Path(__file__).resolve().parent
 # 2_dkt_learning.py 기준: padding=0, 오답=1, 정답=2.
 # 시작 토큰은 사용하지 않으며 첫 문항은 입력에서 제외한다.
@@ -662,17 +669,46 @@ def load_bkt():
         print(f"[BKT] ✗ 모델 로드 실패 → 가벼운 계산식으로 대체: {BKT_ERROR}")
 
 
+# ── 대리 문항(proxy) 매핑 ──
+# 화면 문항 id → 같은 개념·비슷한 정답률의 학습 문항 (build_proxy_map.py 로 생성)
+PROXY, PROXY_ERROR = {}, ""
+#CALIB_BETA = 1.0  # Eq.3 난이도 보정 강도: 화면 문항 p0 와 대리 문항 정답률 차이를 로짓으로 반영 (0 이면 보정 안 함)
+
+
+def load_proxy():
+    global PROXY, PROXY_ERROR
+    PROXY, PROXY_ERROR = {}, ""
+    try:
+        path = find_file("proxy_map.json")
+        if path is None:
+            raise FileNotFoundError("models/proxy_map.json 파일이 없어요")
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        for k, v in raw.items():
+            if not {"assessmentItemID", "item", "knowledgeTag", "p_train", "p0"} <= set(v):
+                raise ValueError(f"{k}: 필요한 값이 빠져 있어요")
+        items = [v["item"] for v in raw.values()]
+        if len(items) != len(set(items)):
+            raise ValueError("서로 다른 화면 문항이 같은 대리 문항을 쓰고 있어요")
+        PROXY = {str(k): v for k, v in raw.items()}
+        print(f"[PROXY] ✓ 대리 문항 {len(PROXY)}개 로드 ({path.name})")
+    except Exception as e:
+        PROXY_ERROR = f"{type(e).__name__}: {e}"
+        print(f"[PROXY] ✗ 대리 문항 매핑 로드 실패: {PROXY_ERROR}")
+
+
 def print_status():
     """서버 시작 때 한 번, 무엇이 실제로 로드됐는지 요약"""
     def mark(ok):
         return "✓" if ok else "✗"
 
-    bank = "CSV 문제은행" if BANK_SOURCE == "csv" else "목업(하드코딩) 문항"
+    bank = {"csv": "CSV 문제은행", "builtin": "내장 중2 문항"}.get(BANK_SOURCE, "내장 문항으로 대체 (CSV 로드 실패)")
     print("=" * 56)
     print(" ZPD 내비 시작 상태")
-    print(f"  {mark(BANK_SOURCE == 'csv')} 문제은행 : {bank} (진단 {len(DIAG)}문항 / 추천 풀 {len(POOL)}문항)")
+    print(f"  {mark(BANK_SOURCE in ('csv', 'builtin'))} 문제은행 : {bank} (진단 {len(DIAG)}문항 / 추천 풀 {len(POOL)}문항)")
     print(f"  {mark(MODEL is not None)} DKT 모델 : "
           + (f"로드됨 ({DKT_INFO.get('file')})" if MODEL is not None else f"사용 안 함 ({LOAD_ERROR})"))
+    print(f"  {mark(bool(PROXY))} 대리 문항 : "
+          + (f"{len(PROXY)}개 (화면 문항 → 학습 문항)" if PROXY else f"없음 ({PROXY_ERROR})"))
     print(f"  {mark(bool(ITEM2IDX))} 문항 매핑 : "
           + (f"{len(ITEM2IDX)}개 ({MAP_SRC})" if ITEM2IDX else f"없음 ({MAP_ERROR})"))
     print(f"  {mark(_bkt_obj is not None)} BKT 모델 : "
@@ -688,6 +724,7 @@ def on_startup():
     load_problem_bank()
     load_dkt()
     load_bkt()
+    load_proxy()
     print_status()
 
 
@@ -724,11 +761,11 @@ def run_bkt(resp):
 
 # ───────── 2단계 DKT (BKT 출력 시퀀스를 입력으로 받는 경량 순환 모델) ─────────
 LINK = {  # 앞 개념의 상태 변화가 다른 개념에 전이되는 비율(선수 관계)
-    "expr": {"eq": .30, "func": .10},
-    "eq": {"sys": .30, "func": .20, "expr": .10},
-    "sys": {"func": .25, "eq": .10},
-    "func": {"sys": .10, "eq": .08},
-    "tri": {},
+    "rat": {"expr": .15},
+    "expr": {"ineq": .25, "sys": .20, "func": .10},
+    "ineq": {"sys": .15, "func": .10},
+    "sys": {"func": .25, "ineq": .10},
+    "func": {"sys": .10},
 }
 
 
@@ -760,21 +797,32 @@ def analyze(resp, responses=None):
               "errors": [], "bkt_concepts": {}}
     for c in CONCEPTS:
         cid = c["id"]
-        # 이름이 비슷하다는 이유로 임의 매핑하지 않는다.
-        key = next((k for k in (cid, c["name"]) if k in BKT_PARAMS), None)
-        seq = [r for cc, r in resp if cc == cid]
         try:
-            if key is None:
-                raise ValueError(BKT_ERROR or "학습된 개념과 정확히 일치하는 키가 없습니다")
-            p = BKT_PARAMS[key]
-            if not all(math.isfinite(float(p[k])) and 0 <= float(p[k]) <= 1
-                       for k in ("L0", "T", "G", "S", "F")):
-                raise ValueError("BKT 파라미터 범위 오류")
-            value = bkt_final_mastery(seq, p)
+            # 이 개념의 진단 응답을 대리 문항의 knowledgeTag 별로 묶어, 태그마다 학습된 BKT 로 계산
+            by_tag = {}
+            for r in responses:
+                if r.concept != cid:
+                    continue
+                px = PROXY.get(str(r.question_id))
+                if px is None:
+                    raise ValueError(PROXY_ERROR or f"{r.question_id} 의 대리 문항이 없습니다")
+                by_tag.setdefault(str(px["knowledgeTag"]), []).append(int(r.correct))
+            if not by_tag:
+                raise ValueError("이 개념의 진단 응답이 없습니다")
+            values = []
+            for tag, seq in by_tag.items():
+                if tag not in BKT_PARAMS:
+                    raise ValueError(BKT_ERROR or f"태그 {tag} 가 학습된 BKT 에 없습니다")
+                p = BKT_PARAMS[tag]
+                if not all(math.isfinite(float(p[k])) and 0 <= float(p[k]) <= 1
+                           for k in ("L0", "T", "G", "S", "F")):
+                    raise ValueError(f"태그 {tag} BKT 파라미터 범위 오류")
+                values.append(bkt_final_mastery(seq, p))
+            value = sum(values) / len(values)  # 개념 숙달도 = 태그별 숙달도 평균
             if not math.isfinite(value):
                 raise ValueError("BKT 결과가 유한한 수가 아닙니다")
             mastery[cid] = value
-            status["bkt_concepts"][cid] = {"source": "trained", "skill_key": key}
+            status["bkt_concepts"][cid] = {"source": "trained", "tags": list(by_tag)}
         except Exception as e:
             status["bkt_concepts"][cid] = {"source": "fallback", "reason": str(e)}
             status["errors"].append(f"BKT {c['name']}: {e}")
@@ -793,28 +841,36 @@ def analyze(resp, responses=None):
     candidates = [q for q in POOL if q["c"] == target and str(q["id"]) not in seen]
     if not candidates:
         status["errors"].append("최저 숙달 개념에 미풀이 후보가 없습니다.")
-    predictions = {}
+    predictions, raw_dkt = {}, {}
     if candidates:
         try:
-            if BANK_SOURCE != "csv":
-                raise ValueError("목업 문제은행에서는 학습 DKT를 사용하지 않습니다.")
-            config = load_dkt_input_config()
+            load_dkt_input_config()
+            if not PROXY:
+                raise ValueError(f"대리 문항 매핑이 없습니다: {PROXY_ERROR}")
             # 일부 이력이나 후보를 조용히 누락하지 않는다.
             ids = [str(r.question_id) for r in responses] + [str(q["id"]) for q in candidates]
-            missing = [qid for qid in ids if qid not in ITEM2IDX]
+            missing = [qid for qid in ids if qid not in PROXY]
             if missing:
-                raise ValueError(f"item2idx 미등록 ID {len(missing)}개 (예: {missing[:5]})")
-            result = dkt_predict(DktReq(responses=responses, candidates=[
-                Cand(question_id=str(q["id"]), concept=q["c"], difficulty=q["p0"])
-                for q in candidates]))
-            predictions = {str(x["question_id"]): float(x["probability"])
-                           for x in result["predictions"]}
-            if len(predictions) != len(candidates) or any(
-                    not math.isfinite(p) or not 0 <= p <= 1 for p in predictions.values()):
+                raise ValueError(f"대리 문항이 없는 화면 문항 {len(missing)}개 (예: {missing[:5]})")
+            pid = {qid: PROXY[qid]["assessmentItemID"] for qid in ids}
+            back = {v: k for k, v in pid.items()}
+            result = dkt_predict(DktReq(
+                responses=[Resp(question_id=pid[str(r.question_id)], concept=r.concept, correct=r.correct)
+                           for r in responses],
+                candidates=[Cand(question_id=pid[str(q["id"])], concept=q["c"], difficulty=q["p0"])
+                            for q in candidates]))
+            raw_dkt = {back[str(x["question_id"])]: float(x["probability"]) for x in result["predictions"]}
+            if len(raw_dkt) != len(candidates) or any(
+                    not math.isfinite(p) or not 0 <= p <= 1 for p in raw_dkt.values()):
                 raise ValueError("DKT 예측 개수 또는 확률이 올바르지 않습니다.")
-            status["dkt"] = "trained"
+            # Eq.3 난이도 보정: 화면 문항 정답률(p0)과 대리 문항 정답률(p_train)의 로짓 차이만큼 이동
+            # for q in candidates:
+            #     qid = str(q["id"])
+            #     shift = CALIB_BETA * (lgt(q["p0"]) - lgt(PROXY[qid]["p_train"]))
+            #     predictions[qid] = sig(lgt(raw_dkt[qid]) + shift)
+            # status["dkt"] = "trained"
         except Exception as e:
-            predictions = {}
+            predictions, raw_dkt = {}, {}
             detail = e.detail if isinstance(e, HTTPException) else str(e)
             status["errors"].append(f"DKT: {detail}")
     # 대체값은 학습 DKT가 아닌 기존 개발용 수식.
@@ -827,10 +883,10 @@ def analyze(resp, responses=None):
     recommended = [{"id": q["id"], "concept": q["c"], "concept_name": NAME[q["c"]],
                     "question": q["q"], "options": q["o"], "answer": q["a"],
                     "explanation": q["ex"], "p": p, "delta": delta,
-                    "source": status["dkt"]} for delta, _, p, q in ranked[:5]]
+                    "p_dkt": raw_dkt.get(str(q["id"])), "source": status["dkt"]} for delta, _, p, q in ranked[:5]]
     return {"total": len(resp), "correct": sum(r for _, r in resp),
             "concepts": concepts, "candidate_count": len(candidates), "recommended": recommended,
-            "meta": {"zpd": ZPD, "weak": WEAK, "bkt": BKT,
+            "meta": {"zpd": ZPD, "weak": WEAK, "bkt": BKT, "calib_beta": CALIB_BETA,
                      "target_concept": target, "analysis_status": status}}
 
 
@@ -899,6 +955,7 @@ def health():
         "question_bank": BANK_SOURCE, "diagnosis_count": len(DIAG), "pool_count": len(POOL),
         "model_loaded": MODEL is not None, "model_error": LOAD_ERROR, "dkt": DKT_INFO,
         "mapped_items": len(ITEM2IDX), "map_error": MAP_ERROR,
+        "proxy_items": len(PROXY), "proxy_error": PROXY_ERROR,
         "bkt_loaded": _bkt_obj is not None, "bkt_skills": len(BKT_PARAMS), "bkt_error": BKT_ERROR,
     }
 

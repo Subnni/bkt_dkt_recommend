@@ -1,10 +1,9 @@
 
 /* =========================================================
    ZPD 내비 - App.js
-   서버 연결 실패 시에도 전체 화면 테스트 가능
    ========================================================= */
 
-const API = 'http://127.0.0.1:8000';
+const API = location.port === "5500" ? "http://127.0.0.1:8000" : "";
 
 // 서버 연결 실패 시 사용할 임시 진단 문항
 const MOCK_DIAG = [
@@ -1036,22 +1035,30 @@ submit = async function () {
   if (S.view !== 'quiz' || !S.diag.length || S.ans.some(x => x === null)) return;
   const job = ++S.job;
   go('loading');
+
   try {
     const answers = S.diag.map((q, i) => ({ id: String(q.id), choice: S.ans[i] }));
-    // 실제 문항의 답안을 목업 정답표로 채점하지 않는다.
-    const a = MOCK_MODE
-      ? makeMockAnalysis(answers)
-      : await api('/api/analyze', { answers });
+
+    // API 호출(또는 목업 계산)과 최소 2초(2000ms) 대기를 병렬로 실행
+    const [a] = await Promise.all([
+      MOCK_MODE
+        ? Promise.resolve(makeMockAnalysis(answers))
+        : api('/api/analyze', { answers }),
+      new Promise(resolve => setTimeout(resolve, 2000))
+    ]);
+
     if (job !== S.job) return;
     if (!a || !Array.isArray(a.concepts) || !a.concepts.length ||
         !Array.isArray(a.recommended) || !a.meta ||
         !a.meta.analysis_status) {
       throw new Error('서버 분석 응답이 수정된 형식과 다릅니다. main.py 교체·재시작을 확인해 주세요.');
     }
+
     S.a = a;
     S.stop = 0;
     S.pick = {};
     S.checked = {};
+
     const status = a.meta.analysis_status;
     console.group('[ZPD] 분석 상태');
     console.log('문제은행:', status.bank);
@@ -1064,6 +1071,7 @@ submit = async function () {
     }
     console.log('전체 상태:', status);
     console.groupEnd();
+
     go('report');
   } catch (e) {
     if (job !== S.job) return;
@@ -1087,9 +1095,9 @@ vReport = function () {
   // 기존 '분석 방식 보기'에 실제 모델인 것처럼 보이는 일반 설명은 바꿔 준다.
   const content = originalReport().replace(/<details>[\s\S]*?<\/details>/, `<details>
     <summary>분석 방식 보기</summary>
-    <p>BKT: 정확히 매칭되는 학습 개념 파라미터로 숙달도를 갱신합니다. 미매칭·오류 시 개발용 기본 파라미터를 사용할 수 있습니다.</p>
-    <p>추천: 최저 숙달 개념의 현재 진단 미풀이 문항만 대상으로, 문항별 정답 확률과 목표 0.7의 차이가 작은 순서입니다.</p>
-    <p>DKT 실패 시 기존 개발용 수식으로 계산합니다. 이전 세션 풀이 이력 제외는 아직 DB 연동이 필요합니다.</p>
+    <p>BKT: 학습자의 풀이 내용을 분석하여 정확히 매칭되는 학습 개념 파라미터로 숙달도를 갱신한 뒤 최저 숙달 개념을 진단하고, 추천 후보 문항을 정리합니다.</p>
+    <p>DKT: 추천 후보 문항 각각에 대한 정답 확률을 예측하여 목표 정답 확률인 0.7과의 차이가 작은 순서대로 문항을 추천합니다.</p>
+    <p>※모델 분석 실패 시 수식을 통해 수기로 계산될 수 있습니다.</p>
   </details>`);
   return content;
 };

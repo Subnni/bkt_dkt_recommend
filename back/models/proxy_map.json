@@ -1,0 +1,247 @@
+{
+  "d1": {
+    "assessmentItemID": "A080002002",
+    "item": 7896,
+    "knowledgeTag": 1394,
+    "p_train": 0.6914,
+    "p0": 0.7
+  },
+  "d2": {
+    "assessmentItemID": "A080007004",
+    "item": 7936,
+    "knowledgeTag": 4661,
+    "p_train": 0.7504,
+    "p0": 0.75
+  },
+  "d3": {
+    "assessmentItemID": "A080031003",
+    "item": 8117,
+    "knowledgeTag": 4783,
+    "p_train": 0.6479,
+    "p0": 0.75
+  },
+  "d4": {
+    "assessmentItemID": "A080065006",
+    "item": 8370,
+    "knowledgeTag": 2870,
+    "p_train": 0.6229,
+    "p0": 0.85
+  },
+  "d5": {
+    "assessmentItemID": "A080091002",
+    "item": 8562,
+    "knowledgeTag": 1110,
+    "p_train": 0.7064,
+    "p0": 0.7
+  },
+  "d6": {
+    "assessmentItemID": "A080003003",
+    "item": 7903,
+    "knowledgeTag": 4657,
+    "p_train": 0.5503,
+    "p0": 0.55
+  },
+  "d7": {
+    "assessmentItemID": "A080008004",
+    "item": 7944,
+    "knowledgeTag": 1443,
+    "p_train": 0.7226,
+    "p0": 0.7
+  },
+  "d8": {
+    "assessmentItemID": "A080031001",
+    "item": 8115,
+    "knowledgeTag": 4803,
+    "p_train": 0.6316,
+    "p0": 0.6
+  },
+  "d9": {
+    "assessmentItemID": "A080057002",
+    "item": 8310,
+    "knowledgeTag": 4965,
+    "p_train": 0.5478,
+    "p0": 0.55
+  },
+  "d10": {
+    "assessmentItemID": "A080077002",
+    "item": 8462,
+    "knowledgeTag": 3097,
+    "p_train": 0.6415,
+    "p0": 0.65
+  },
+  "e1": {
+    "assessmentItemID": "A080008003",
+    "item": 7943,
+    "knowledgeTag": 4661,
+    "p_train": 0.8106,
+    "p0": 0.85
+  },
+  "e2": {
+    "assessmentItemID": "A080011006",
+    "item": 7970,
+    "knowledgeTag": 4664,
+    "p_train": 0.5993,
+    "p0": 0.6
+  },
+  "e3": {
+    "assessmentItemID": "A080027007",
+    "item": 8091,
+    "knowledgeTag": 4686,
+    "p_train": 0.3487,
+    "p0": 0.35
+  },
+  "e4": {
+    "assessmentItemID": "A080008002",
+    "item": 7942,
+    "knowledgeTag": 1444,
+    "p_train": 0.7372,
+    "p0": 0.75
+  },
+  "e5": {
+    "assessmentItemID": "A080025006",
+    "item": 8074,
+    "knowledgeTag": 4680,
+    "p_train": 0.4989,
+    "p0": 0.5
+  },
+  "n1": {
+    "assessmentItemID": "A080045001",
+    "item": 8221,
+    "knowledgeTag": 4803,
+    "p_train": 0.6379,
+    "p0": 0.85
+  },
+  "n2": {
+    "assessmentItemID": "A080031004",
+    "item": 8118,
+    "knowledgeTag": 4784,
+    "p_train": 0.6367,
+    "p0": 0.6
+  },
+  "n3": {
+    "assessmentItemID": "A080045006",
+    "item": 8226,
+    "knowledgeTag": 2852,
+    "p_train": 0.3566,
+    "p0": 0.35
+  },
+  "n4": {
+    "assessmentItemID": "A080030003",
+    "item": 8111,
+    "knowledgeTag": 4784,
+    "p_train": 0.5611,
+    "p0": 0.75
+  },
+  "n5": {
+    "assessmentItemID": "A080034008",
+    "item": 8144,
+    "knowledgeTag": 4800,
+    "p_train": 0.5,
+    "p0": 0.5
+  },
+  "s1": {
+    "assessmentItemID": "A080065003",
+    "item": 8367,
+    "knowledgeTag": 2869,
+    "p_train": 0.5968,
+    "p0": 0.8
+  },
+  "s2": {
+    "assessmentItemID": "A080073002",
+    "item": 8430,
+    "knowledgeTag": 4979,
+    "p_train": 0.5945,
+    "p0": 0.6
+  },
+  "s3": {
+    "assessmentItemID": "A080069005",
+    "item": 8401,
+    "knowledgeTag": 4975,
+    "p_train": 0.3495,
+    "p0": 0.35
+  },
+  "s4": {
+    "assessmentItemID": "A080065001",
+    "item": 8365,
+    "knowledgeTag": 2868,
+    "p_train": 0.5813,
+    "p0": 0.75
+  },
+  "s5": {
+    "assessmentItemID": "A080055003",
+    "item": 8295,
+    "knowledgeTag": 4963,
+    "p_train": 0.4994,
+    "p0": 0.5
+  },
+  "f1": {
+    "assessmentItemID": "A080089003",
+    "item": 8551,
+    "knowledgeTag": 1110,
+    "p_train": 0.7218,
+    "p0": 0.85
+  },
+  "f2": {
+    "assessmentItemID": "A080087001",
+    "item": 8533,
+    "knowledgeTag": 9497,
+    "p_train": 0.5997,
+    "p0": 0.6
+  },
+  "f3": {
+    "assessmentItemID": "A080099003",
+    "item": 8623,
+    "knowledgeTag": 1110,
+    "p_train": 0.2767,
+    "p0": 0.3
+  },
+  "f4": {
+    "assessmentItemID": "A080091004",
+    "item": 8564,
+    "knowledgeTag": 1110,
+    "p_train": 0.7196,
+    "p0": 0.75
+  },
+  "f5": {
+    "assessmentItemID": "A080079005",
+    "item": 8481,
+    "knowledgeTag": 10568,
+    "p_train": 0.5053,
+    "p0": 0.5
+  },
+  "r1": {
+    "assessmentItemID": "A080002001",
+    "item": 7895,
+    "knowledgeTag": 4605,
+    "p_train": 0.8529,
+    "p0": 0.85
+  },
+  "r2": {
+    "assessmentItemID": "A080003004",
+    "item": 7904,
+    "knowledgeTag": 1356,
+    "p_train": 0.5943,
+    "p0": 0.6
+  },
+  "r3": {
+    "assessmentItemID": "A080005004",
+    "item": 7920,
+    "knowledgeTag": 1395,
+    "p_train": 0.3646,
+    "p0": 0.35
+  },
+  "r4": {
+    "assessmentItemID": "A080001005",
+    "item": 7893,
+    "knowledgeTag": 1397,
+    "p_train": 0.7408,
+    "p0": 0.75
+  },
+  "r5": {
+    "assessmentItemID": "A080005006",
+    "item": 7922,
+    "knowledgeTag": 1395,
+    "p_train": 0.4951,
+    "p0": 0.5
+  }
+}
